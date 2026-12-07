@@ -19,7 +19,7 @@ jobs:
       - uses: astral-sh/setup-uv@v6
         with:
           python-version: "3.12"
-      - run: uv pip install -r requirements-dev.txt
+      - run: uv venv && uv pip install -r requirements-dev.txt
       - run: uv run --no-project python -m pytest -q
 
   frontend:
