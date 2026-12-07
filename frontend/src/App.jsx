@@ -17,10 +17,7 @@ function Flame() {
   return (
     <svg className="flame" viewBox="0 0 32 32" aria-hidden="true">
       <path d="M16 2c1 6 7 8 7 16a7 7 0 0 1-14 0c0-4 2-6 3-8 0 3 1 5 3 5-1-5 0-9 1-13z" fill="currentColor" />
-      <path
-        d="M16 17c.5 3 3 4 3 7a3 3 0 0 1-6 0c0-2 1.5-3 2-4 .3 1 .6 1.5 1 1.5-.3-1.6-.3-3 0-4.5z"
-        fill="#ffd166"
-      />
+      <path d="M16 17c.5 3 3 4 3 7a3 3 0 0 1-6 0c0-2 1.5-3 2-4 .3 1 .6 1.5 1 1.5-.3-1.6-.3-3 0-4.5z" fill="#ffd166" />
     </svg>
   )
 }
@@ -105,12 +102,13 @@ export default function App() {
   }
 
   const hasResume = mode === 'upload' ? Boolean(file) : resumeText.trim().length > 0
-  const canSubmit = hasResume && jdText.trim().length > 0 && !loading
+  const hasJd = jdText.trim().length > 0
+  const canSubmit = hasResume && !loading
 
   async function submit(e) {
     e?.preventDefault()
     if (!canSubmit) {
-      setError(!hasResume ? 'Add your resume first: upload a file or paste the text.' : 'Paste the job description too.')
+      if (!hasResume) setError('Add your resume first: upload a file or paste the text.')
       return
     }
     setError('')
@@ -139,8 +137,8 @@ export default function App() {
             Fire your resume against a <em>real</em> job before a recruiter does.
           </h1>
           <p className="lede">
-            Get a match score you can audit, the skills the job asks for that you never mention, and bullet rewrites
-            aimed at this exact role. Plus a roast, because you can take it.
+            Drop in your resume for a straight roast and sharper bullets. Add a job description to also get a match
+            score you can audit, the skills the job asks for that you never mention, and rewrites aimed at that role.
           </p>
           <ServerStatus state={server} />
         </div>
@@ -234,7 +232,7 @@ export default function App() {
           <section className="card" aria-labelledby="jd-h">
             <div className="card-head">
               <h2 id="jd-h">
-                <span className="step">2</span> The job description
+                <span className="step">2</span> The job description <span className="optional">optional</span>
               </h2>
             </div>
             <label htmlFor="jd-text" className="visually-hidden">
@@ -244,7 +242,7 @@ export default function App() {
               id="jd-text"
               value={jdText}
               onChange={(e) => setJdText(e.target.value)}
-              placeholder="Paste the full job posting: responsibilities, requirements, nice-to-haves…"
+              placeholder="Paste a job posting to get a match score, missing skills and job-targeted rewrites. Leave it empty for a straight roast of your resume."
               maxLength={15000}
             />
             <p className="count">{jdText.length.toLocaleString()} / 15,000</p>
@@ -252,11 +250,11 @@ export default function App() {
 
           <div className="actions">
             <button type="submit" className="fire" disabled={loading} aria-busy={loading}>
-              {loading ? 'Firing…' : 'Fire it'}
+              {loading ? 'Firing…' : hasJd ? 'Fire it against the job' : 'Just roast it'}
             </button>
             <p className="privacy">
-              Nothing is stored. Your resume is read in memory, scored, sent once to an AI model through OpenRouter
-              for the roast and rewrites, then discarded. No accounts, no database, no logs of your text.
+              Nothing is stored. Your resume is read in memory, scored, sent once to an AI model through OpenRouter for
+              the roast and rewrites, then discarded. No accounts, no database, no logs of your text.
             </p>
           </div>
 

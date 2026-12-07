@@ -348,6 +348,17 @@ textarea::placeholder {
   align-items: center;
 }
 
+.verdict-card.no-dial {
+  grid-template-columns: 1fr;
+}
+
+.optional {
+  margin-left: 6px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--muted);
+}
+
 .dial {
   width: 170px;
   height: 170px;

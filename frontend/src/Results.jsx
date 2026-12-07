@@ -75,9 +75,7 @@ function Breakdown({ coverage, similarity, score }) {
           </p>
         </div>
       ) : (
-        <p className="hint">
-          The job names none of the ~130 skills we track, so similarity carries the whole score.
-        </p>
+        <p className="hint">The job names none of the ~130 skills we track, so similarity carries the whole score.</p>
       )}
       <div className="row">
         <div className="row-head">
@@ -131,7 +129,10 @@ function Rewrite({ item }) {
 }
 
 export default function Results({ data, onRetry, retrying }) {
-  const [, label, blurb] = heat(data.score)
+  const isMatch = data.mode === 'match'
+  const [, label, blurb] = isMatch
+    ? heat(data.score)
+    : [0, 'Straight roast', 'No job description, so no match score: just an honest read of the resume itself.']
   const { coverage, similarity } = data
   return (
     <section className="results" aria-labelledby="results-h">
@@ -139,8 +140,8 @@ export default function Results({ data, onRetry, retrying }) {
         Results
       </h2>
 
-      <div className="card verdict-card">
-        <Dial score={data.score} />
+      <div className={`card verdict-card ${isMatch ? '' : 'no-dial'}`}>
+        {isMatch && <Dial score={data.score} />}
         <div>
           <p className="heat">{label}</p>
           <p className="blurb">{blurb}</p>
@@ -156,8 +157,10 @@ export default function Results({ data, onRetry, retrying }) {
       {data.llm_error && (
         <div className="card warn" role="alert">
           <p>
-            <strong>The AI cooled off.</strong> {data.llm_error.message} Your score and skill gaps below
-            are still accurate; only the roast and rewrites are missing.
+            <strong>The AI cooled off.</strong> {data.llm_error.message}{' '}
+            {isMatch
+              ? 'Your score and skill gaps below are still accurate; only the roast and rewrites are missing.'
+              : 'Try again in a moment.'}
           </p>
           <button type="button" className="ghost" onClick={onRetry} disabled={retrying}>
             {retrying ? 'Trying…' : 'Try again'}
@@ -170,30 +173,47 @@ export default function Results({ data, onRetry, retrying }) {
         </p>
       ))}
 
-      <div className="grid-2">
-        <section className="card" aria-labelledby="missing-h">
-          <h3 id="missing-h">Missing from your resume</h3>
-          <p className="hint">Named in the job, absent from your resume. Most-repeated first.</p>
-          <Chips items={coverage.missing} kind="miss" empty="Nothing missing from our skill list. Nice." />
-          {data.keywords_to_add?.length > 0 && (
-            <>
-              <h4>Other terms worth adding, if true</h4>
-              <Chips items={data.keywords_to_add} kind="add" empty="" />
-            </>
-          )}
+      {!isMatch && (
+        <section className="card" aria-labelledby="spot-h">
+          <h3 id="spot-h">Skills a recruiter will spot</h3>
+          <p className="hint">
+            What our scanner finds in your resume. Anything you use but don&rsquo;t see here is invisible to keyword
+            filters. Add a job description to see which of its skills you&rsquo;re missing.
+          </p>
+          <Chips
+            items={data.resume_skills || []}
+            kind="hit"
+            empty="None of the ~130 skills we track. Name your tools explicitly."
+          />
         </section>
-        <section className="card" aria-labelledby="matched-h">
-          <h3 id="matched-h">Already in your resume</h3>
-          <p className="hint">Skills the job asks for that your resume shows.</p>
-          <Chips items={coverage.matched} kind="hit" empty="No overlap with the job's named skills yet." />
-        </section>
-      </div>
+      )}
 
-      <Breakdown coverage={coverage} similarity={similarity} score={data.score} />
+      {isMatch && (
+        <div className="grid-2">
+          <section className="card" aria-labelledby="missing-h">
+            <h3 id="missing-h">Missing from your resume</h3>
+            <p className="hint">Named in the job, absent from your resume. Most-repeated first.</p>
+            <Chips items={coverage.missing} kind="miss" empty="Nothing missing from our skill list. Nice." />
+            {data.keywords_to_add?.length > 0 && (
+              <>
+                <h4>Other terms worth adding, if true</h4>
+                <Chips items={data.keywords_to_add} kind="add" empty="" />
+              </>
+            )}
+          </section>
+          <section className="card" aria-labelledby="matched-h">
+            <h3 id="matched-h">Already in your resume</h3>
+            <p className="hint">Skills the job asks for that your resume shows.</p>
+            <Chips items={coverage.matched} kind="hit" empty="No overlap with the job's named skills yet." />
+          </section>
+        </div>
+      )}
+
+      {isMatch && <Breakdown coverage={coverage} similarity={similarity} score={data.score} />}
 
       {data.rewrites?.length > 0 && (
         <section className="card" aria-labelledby="rw-h">
-          <h3 id="rw-h">Rewrites aimed at this job</h3>
+          <h3 id="rw-h">{isMatch ? 'Rewrites aimed at this job' : 'Rewrites for your weakest bullets'}</h3>
           <p className="hint">
             Facts kept, framing sharpened. Fill in any [placeholders] with your real numbers, and drop anything that
             isn&rsquo;t true.
