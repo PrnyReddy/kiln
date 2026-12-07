@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { FileText, Upload } from 'lucide-react'
 import { MAX_FILE_BYTES, ping, roast } from './api.js'
 import Results from './Results.jsx'
 
@@ -13,11 +14,11 @@ const LOADING_LINES = [
 
 const ACCEPT = '.pdf,.txt,.md'
 
-function Flame() {
+function ConeMark() {
   return (
-    <svg className="flame" viewBox="0 0 32 32" aria-hidden="true">
-      <path d="M16 2c1 6 7 8 7 16a7 7 0 0 1-14 0c0-4 2-6 3-8 0 3 1 5 3 5-1-5 0-9 1-13z" fill="currentColor" />
-      <path d="M16 17c.5 3 3 4 3 7a3 3 0 0 1-6 0c0-2 1.5-3 2-4 .3 1 .6 1.5 1 1.5-.3-1.6-.3-3 0-4.5z" fill="#ffd166" />
+    <svg className="mark" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M9 21h6l-1.6-15.5a1.4 1.4 0 0 0-2.8 0z" fill="currentColor" />
+      <rect x="6" y="20" width="12" height="2.5" rx="1" fill="currentColor" />
     </svg>
   )
 }
@@ -25,9 +26,9 @@ function Flame() {
 function ServerStatus({ state }) {
   const text = {
     checking: 'Checking the kiln…',
-    waking: 'Kiln warming up. The free server can take up to a minute after a nap.',
-    ready: 'Kiln is hot.',
-    down: 'Kiln unreachable right now. You can still try; it may wake up.',
+    waking: 'Kiln warming up. The free server can take up to a minute after a nap',
+    ready: 'Kiln is hot',
+    down: 'Kiln unreachable right now. You can still try, it may wake up',
   }[state]
   return (
     <p className={`status status-${state}`} role="status">
@@ -128,127 +129,133 @@ export default function App() {
 
   return (
     <>
-      <header className="hero">
-        <div className="wrap">
-          <p className="brand">
-            <Flame /> Kiln
-          </p>
-          <h1>
-            Fire your resume against a <em>real</em> job before a recruiter does.
-          </h1>
+      <header className="top wrap">
+        <a className="brand" href="/">
+          <ConeMark /> Kiln
+        </a>
+        <nav className="top-links">
+          <a href="https://github.com/PrnyReddy/kiln#how-the-score-works">How the score works</a>
+          <a href="https://github.com/PrnyReddy/kiln">Source</a>
+        </nav>
+      </header>
+
+      <section className="intro wrap">
+        <h1>Fire your resume against a real job before a recruiter does</h1>
+        <div className="intro-side">
           <p className="lede">
-            Drop in your resume for a straight roast and sharper bullets. Add a job description to also get a match
-            score you can audit, the skills the job asks for that you never mention, and rewrites aimed at that role.
+            On its own, your resume gets a straight roast and sharper bullets. Add a job posting and you also get a
+            match score you can audit, the skills it asks for that you never mention, and rewrites aimed at the role.
           </p>
           <ServerStatus state={server} />
         </div>
-      </header>
+      </section>
 
       <main className="wrap">
-        <form className="kitchen" onSubmit={submit} noValidate>
-          <section className="card" aria-labelledby="resume-h">
-            <div className="card-head">
-              <h2 id="resume-h">
-                <span className="step">1</span> Your resume
-              </h2>
-              <div className="tabs" role="tablist" aria-label="Resume input">
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={mode === 'upload'}
-                  className={mode === 'upload' ? 'on' : ''}
-                  onClick={() => setMode('upload')}
-                >
-                  Upload
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={mode === 'paste'}
-                  className={mode === 'paste' ? 'on' : ''}
-                  onClick={() => setMode('paste')}
-                >
-                  Paste
-                </button>
+        <form className="sheet" onSubmit={submit} noValidate>
+          <div className="sheet-cols">
+            <section className="col" aria-labelledby="resume-h">
+              <div className="col-head">
+                <h2 id="resume-h">Your resume</h2>
+                <div className="seg" role="tablist" aria-label="Resume input">
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={mode === 'upload'}
+                    className={mode === 'upload' ? 'on' : ''}
+                    onClick={() => setMode('upload')}
+                  >
+                    Upload
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={mode === 'paste'}
+                    className={mode === 'paste' ? 'on' : ''}
+                    onClick={() => setMode('paste')}
+                  >
+                    Paste
+                  </button>
+                </div>
               </div>
-            </div>
 
-            {mode === 'upload' ? (
-              <div
-                className={`drop ${dragging ? 'dragging' : ''} ${file ? 'has-file' : ''}`}
-                onDragOver={(e) => {
-                  e.preventDefault()
-                  setDragging(true)
-                }}
-                onDragLeave={() => setDragging(false)}
-                onDrop={(e) => {
-                  e.preventDefault()
-                  setDragging(false)
-                  pickFile(e.dataTransfer.files?.[0])
-                }}
-              >
-                <input
-                  ref={fileInput}
-                  id="resume-file"
-                  type="file"
-                  accept={ACCEPT}
-                  className="visually-hidden"
-                  onChange={(e) => pickFile(e.target.files?.[0])}
-                />
-                {file ? (
-                  <>
-                    <p className="file-name">{file.name}</p>
-                    <p className="hint">{(file.size / 1024).toFixed(0)} KB · ready for the kiln</p>
-                    <button type="button" className="link" onClick={() => fileInput.current?.click()}>
-                      Choose a different file
-                    </button>
-                  </>
-                ) : (
-                  <>
-                    <label htmlFor="resume-file" className="drop-label">
-                      Drop a PDF here, or <span className="link">browse</span>
-                    </label>
-                    <p className="hint">PDF or .txt, up to 2 MB. Scanned image PDFs have no text to read.</p>
-                  </>
-                )}
+              {mode === 'upload' ? (
+                <div
+                  className={`drop ${dragging ? 'dragging' : ''} ${file ? 'has-file' : ''}`}
+                  onDragOver={(e) => {
+                    e.preventDefault()
+                    setDragging(true)
+                  }}
+                  onDragLeave={() => setDragging(false)}
+                  onDrop={(e) => {
+                    e.preventDefault()
+                    setDragging(false)
+                    pickFile(e.dataTransfer.files?.[0])
+                  }}
+                >
+                  <input
+                    ref={fileInput}
+                    id="resume-file"
+                    type="file"
+                    accept={ACCEPT}
+                    className="visually-hidden"
+                    onChange={(e) => pickFile(e.target.files?.[0])}
+                  />
+                  {file ? (
+                    <>
+                      <FileText className="drop-icon" size={20} strokeWidth={1.5} aria-hidden="true" />
+                      <p className="file-name">{file.name}</p>
+                      <p className="hint">{(file.size / 1024).toFixed(0)} KB · ready for the kiln</p>
+                      <button type="button" className="link" onClick={() => fileInput.current?.click()}>
+                        Choose a different file
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <Upload className="drop-icon" size={20} strokeWidth={1.5} aria-hidden="true" />
+                      <label htmlFor="resume-file" className="drop-label">
+                        Drop a PDF here, or <span className="link">browse</span>
+                      </label>
+                      <p className="hint">PDF or .txt, up to 2 MB. Scanned image PDFs have no text to read</p>
+                    </>
+                  )}
+                </div>
+              ) : (
+                <>
+                  <label htmlFor="resume-text" className="visually-hidden">
+                    Resume text
+                  </label>
+                  <textarea
+                    id="resume-text"
+                    value={resumeText}
+                    onChange={(e) => setResumeText(e.target.value)}
+                    placeholder="Paste your resume text"
+                    maxLength={20000}
+                  />
+                  <p className="count">{resumeText.length.toLocaleString()} / 20,000</p>
+                </>
+              )}
+            </section>
+
+            <section className="col" aria-labelledby="jd-h">
+              <div className="col-head">
+                <h2 id="jd-h">Job description</h2>
+                <span className="optional">Optional</span>
               </div>
-            ) : (
-              <>
-                <label htmlFor="resume-text" className="visually-hidden">
-                  Resume text
-                </label>
-                <textarea
-                  id="resume-text"
-                  value={resumeText}
-                  onChange={(e) => setResumeText(e.target.value)}
-                  placeholder="Paste your resume text here…"
-                  maxLength={20000}
-                />
-                <p className="count">{resumeText.length.toLocaleString()} / 20,000</p>
-              </>
-            )}
-          </section>
+              <label htmlFor="jd-text" className="visually-hidden">
+                Job description text
+              </label>
+              <textarea
+                id="jd-text"
+                value={jdText}
+                onChange={(e) => setJdText(e.target.value)}
+                placeholder="Paste the job posting for a match score and job-targeted rewrites. Leave it empty for a straight roast"
+                maxLength={15000}
+              />
+              <p className="count">{jdText.length.toLocaleString()} / 15,000</p>
+            </section>
+          </div>
 
-          <section className="card" aria-labelledby="jd-h">
-            <div className="card-head">
-              <h2 id="jd-h">
-                <span className="step">2</span> The job description <span className="optional">optional</span>
-              </h2>
-            </div>
-            <label htmlFor="jd-text" className="visually-hidden">
-              Job description text
-            </label>
-            <textarea
-              id="jd-text"
-              value={jdText}
-              onChange={(e) => setJdText(e.target.value)}
-              placeholder="Paste a job posting to get a match score, missing skills and job-targeted rewrites. Leave it empty for a straight roast of your resume."
-              maxLength={15000}
-            />
-            <p className="count">{jdText.length.toLocaleString()} / 15,000</p>
-          </section>
-
-          <div className="actions">
+          <div className="sheet-foot">
             <button type="submit" className="fire" disabled={loading} aria-busy={loading}>
               {loading ? 'Firing…' : hasJd ? 'Fire it against the job' : 'Just roast it'}
             </button>
@@ -269,13 +276,15 @@ export default function App() {
           </div>
         </form>
 
-        <div ref={resultsRef}>{result && <Results data={result} onRetry={submit} retrying={loading} />}</div>
+        <div ref={resultsRef} className="results-anchor">
+          {result && <Results data={result} onRetry={submit} retrying={loading} />}
+        </div>
       </main>
 
       <footer className="wrap footer">
+        <p>Built by Pranay Reddy</p>
         <p>
-          Built by Pranay Reddy. <a href="https://github.com/PrnyReddy/kiln">Source on GitHub</a> ·{' '}
-          <a href="https://github.com/PrnyReddy/kiln#how-the-score-works">How the score works</a>
+          <a href="https://github.com/PrnyReddy/kiln">Source on GitHub</a>
         </p>
       </footer>
     </>
