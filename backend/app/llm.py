@@ -2,20 +2,26 @@
 and rewrites. Errors become LLMError with a message safe to show users; resume
 text is never logged."""
 
+import asyncio
 import difflib
 import json
+import logging
 import math
 import os
 import re
 
 import httpx
 
+log = logging.getLogger("kiln")
+
 BASE_URL = "https://openrouter.ai/api/v1"
 EMBED_MODEL = os.getenv("EMBED_MODEL", "nvidia/nemotron-3.5-embed-1b:free")
 CHAT_MODELS = [m.strip() for m in os.getenv(
     "CHAT_MODELS", "google/gemma-4-31b-it:free,nvidia/nemotron-3.5-super-vl:free,openrouter/free").split(",") if m.strip()]
 EMBED_TIMEOUT = 20.0
-CHAT_TIMEOUT = 60.0
+CHAT_TIMEOUT = 45.0
+CHAT_ATTEMPTS = 2
+RETRY_DELAY = 1.0
 EMBED_CHARS = 8_000  # keeps both texts well inside the embedding model's context
 
 
@@ -162,6 +168,24 @@ def clean_result(raw: dict, resume: str) -> dict:
     }
 
 
+RETRYABLE = {"bad_response", "rate_limited", "unavailable", "timeout"}
+
+
+async def _roast_once(client: httpx.AsyncClient, payload: dict, resume: str) -> dict:
+    data = await _post(client, "/chat/completions", payload, CHAT_TIMEOUT)
+    try:
+        choice = data["choices"][0]
+        content = choice["message"]["content"] or ""
+    except (KeyError, IndexError, TypeError) as exc:
+        raise LLMError("bad_response", "The AI answer was empty.") from exc
+    # Metadata only, never content: which model answered and why it stopped.
+    log.info("chat model=%s finish=%s chars=%d", data.get("model"), choice.get("finish_reason"), len(content))
+    result = clean_result(parse_json(content), resume)
+    if not result["rewrites"] and not result["roast"]:
+        raise LLMError("bad_response", "The AI answer had nothing usable in it.")
+    return result
+
+
 async def roast(client: httpx.AsyncClient, resume: str, jd: str, matched: list[str], missing: list[str]) -> dict:
     payload = {
         "models": CHAT_MODELS,
@@ -171,14 +195,14 @@ async def roast(client: httpx.AsyncClient, resume: str, jd: str, matched: list[s
         ],
         "response_format": {"type": "json_object"},
         "temperature": 0.7,
-        "max_tokens": 1800,
+        "max_tokens": 4000,  # reasoning models spend tokens before the JSON; too low truncates it
     }
-    data = await _post(client, "/chat/completions", payload, CHAT_TIMEOUT)
-    try:
-        content = data["choices"][0]["message"]["content"] or ""
-    except (KeyError, IndexError, TypeError) as exc:
-        raise LLMError("bad_response", "The AI answer was empty.") from exc
-    result = clean_result(parse_json(content), resume)
-    if not result["rewrites"] and not result["roast"]:
-        raise LLMError("bad_response", "The AI answer had nothing usable in it.")
-    return result
+    for attempt in range(CHAT_ATTEMPTS):
+        try:
+            return await _roast_once(client, payload, resume)
+        except LLMError as exc:
+            log.warning("chat attempt %d failed: %s", attempt + 1, exc.kind)
+            if exc.kind not in RETRYABLE or attempt == CHAT_ATTEMPTS - 1:
+                raise
+            await asyncio.sleep(RETRY_DELAY)
+    raise AssertionError("unreachable")

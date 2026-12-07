@@ -79,3 +79,31 @@ def test_roast_end_to_end_with_fake_model():
     body = {"choices": [{"message": {"content": content}}]}
     out = run(llm.roast(client_returning(200, body), resume, "jd", [], []))
     assert out["roast"] == "Solid but sleepy." and out["rewrites"][0]["original"] == "Wrote tests"
+
+
+def test_roast_retries_once_after_bad_json(monkeypatch):
+    monkeypatch.setattr(llm, "RETRY_DELAY", 0)
+    good = ('{"roast": "Fine.", "verdict": "Add numbers.", "rewrites": '
+            '[{"original": "Wrote tests", "rewrite": "Wrote pytest suites", "why": "QA"}], "keywords_to_add": []}')
+    replies = iter(["not json at all", good])
+
+    def handler(request):
+        return httpx.Response(200, json={"choices": [{"message": {"content": next(replies)}}]})
+
+    client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    out = run(llm.roast(client, "Wrote tests\nOther line", "jd", [], []))
+    assert out["roast"] == "Fine."
+
+
+def test_roast_does_not_retry_config_errors(monkeypatch):
+    monkeypatch.setattr(llm, "RETRY_DELAY", 0)
+    calls = []
+
+    def handler(request):
+        calls.append(1)
+        return httpx.Response(401, json={"error": {"code": 401}})
+
+    client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    with pytest.raises(llm.LLMError):
+        run(llm.roast(client, "resume", "jd", [], []))
+    assert len(calls) == 1

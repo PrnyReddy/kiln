@@ -23,6 +23,7 @@ from .parsing import (MAX_FILE_BYTES, MAX_JD_CHARS, MAX_RESUME_CHARS, MIN_JD_CHA
 from .scoring import score
 
 log = logging.getLogger("kiln")
+logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s %(message)s")
 
 # Keep uploads in memory: Starlette otherwise spools parts over 1 MB to a temp file.
 MultiPartParser.spool_max_size = MAX_FILE_BYTES + 1024 * 1024
@@ -122,7 +123,7 @@ async def roast_endpoint(
     cov = result["coverage"]
     try:
         feedback = await asyncio.wait_for(
-            llm.roast(http, resume, jd, cov["matched"], cov["missing"]), timeout=llm.CHAT_TIMEOUT + 5)
+            llm.roast(http, resume, jd, cov["matched"], cov["missing"]), timeout=llm.CHAT_ATTEMPTS * (llm.CHAT_TIMEOUT + llm.RETRY_DELAY) + 5)
         llm_error = None
     except (llm.LLMError, asyncio.TimeoutError) as exc:
         kind = getattr(exc, "kind", "timeout")
