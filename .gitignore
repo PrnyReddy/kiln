@@ -1,0 +1,17 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+
+# Node
+node_modules/
+dist/
+
+# Secrets: never commit
+.env
+.env.*
+!.env.example
+!frontend/.env.production
+
+.DS_Store
