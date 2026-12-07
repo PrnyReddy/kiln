@@ -93,7 +93,7 @@ The UI states this next to the submit button.
 | Scanned PDF (no text layer) | 422 suggesting pasting the text |
 | File > 2 MB | Rejected in the browser, and 413 from the server |
 | Embedding call fails | Score still returned using word-frequency similarity, labelled as such |
-| Chat model rate-limited, timeout, bad JSON | Score returned; banner explains and offers retry |
+| Chat model rate-limited, timeout, bad JSON | Retried once (fallback models via OpenRouter `models`); if still failing, score returned with a banner and retry button |
 | Too many requests | 429 after 8 roasts per 10 minutes per IP |
 | Server asleep (Render free tier) | "Kiln warming up" status while `/health` is retried |
 
@@ -120,7 +120,7 @@ Without a key the app still runs: the score uses word-frequency similarity and t
 cd backend && uv run --no-project python -m pytest -q
 ```
 
-The 70 tests run with no network and no key. They cover skill-matching edge cases (C/C++/C#, .NET, Node.js vs JavaScript, Go vs "go", React vs "reactive"), the scoring arithmetic and fallback, every parse error, OpenRouter error mapping through a mocked transport, rewrite grounding, the API end to end with mocked model calls, the body cap and the rate limit.
+The 72 tests run with no network and no key. They cover skill-matching edge cases (C/C++/C#, .NET, Node.js vs JavaScript, Go vs "go", React vs "reactive"), the scoring arithmetic and fallback, every parse error, OpenRouter error mapping and the one-retry rule through a mocked transport, rewrite grounding, the API end to end with mocked model calls, the body cap and the rate limit.
 
 There is also a browser smoke test against any running site:
 
