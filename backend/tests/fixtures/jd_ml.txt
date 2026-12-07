@@ -1,0 +1,6 @@
+Machine Learning Engineer, LLM Platform
+Build retrieval-augmented generation (RAG) systems and LLM agents for internal tools.
+- Python, PyTorch, Hugging Face, LangChain or LlamaIndex
+- Vector databases (pgvector, Pinecone) and embeddings
+- Prompt engineering, evaluation and fine-tuning (LoRA)
+- Deploy models with Docker on AWS; MLOps experience with MLflow

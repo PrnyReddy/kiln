@@ -1,0 +1,17 @@
+Alex Example
+Backend Engineer | alex@example.com
+
+EXPERIENCE
+Software Engineer, Acme Payments (2022 - present)
+- Built REST APIs in Python and FastAPI serving payment reconciliation for 40 merchant teams
+- Moved nightly batch jobs from cron to Celery workers backed by Redis, cutting failed runs
+- Wrote pytest suites and GitHub Actions pipelines so every pull request runs tests and linting
+- Designed PostgreSQL schemas and query indexes for the ledger service
+- Containerised services with Docker and deployed them to AWS ECS
+
+Junior Developer, Brightside Studio (2020 - 2022)
+- Maintained a Django admin used by the support team
+- Added JWT authentication to the internal API
+
+SKILLS
+Python, FastAPI, Django, PostgreSQL, Redis, Celery, Docker, AWS, Git, Linux, pytest

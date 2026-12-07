@@ -1,0 +1,9 @@
+Senior Backend Engineer (Python)
+We are looking for a backend engineer to build and scale our APIs.
+Requirements:
+- 3+ years building REST APIs with Python (FastAPI or Django)
+- Strong PostgreSQL and Redis experience
+- Docker and Kubernetes in production on AWS
+- CI/CD with GitHub Actions; solid unit testing culture (pytest)
+- Experience with Kafka or other message queues is a plus
+- Familiarity with observability tools such as Prometheus and Grafana
