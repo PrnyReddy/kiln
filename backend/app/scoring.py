@@ -21,8 +21,8 @@ SIMILARITY_WEIGHT = 0.4
 
 # (low, high) cosine bounds per method. Calibrated with scripts/calibrate.py on
 # the fixture pairs in tests/fixtures: low ~ unrelated pair, high ~ strong match.
-SEMANTIC_BOUNDS = (0.30, 0.80)
-LEXICAL_BOUNDS = (0.05, 0.45)
+SEMANTIC_BOUNDS = (0.15, 0.60)  # fixtures: unrelated 0.18, adjacent 0.29, strong 0.54
+LEXICAL_BOUNDS = (0.05, 0.45)  # fixtures: unrelated 0.00, adjacent 0.13, strong 0.39
 
 STOPWORDS = frozenset("""
 a about above across after again against all also am an and any are as at be because been before being below
