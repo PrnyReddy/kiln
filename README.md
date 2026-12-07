@@ -122,7 +122,7 @@ Without a key the app still runs: the score uses word-frequency similarity and t
 cd backend && uv run --no-project python -m pytest -q
 ```
 
-The 74 tests run with no network and no key. They cover skill-matching edge cases (C/C++/C#, .NET, Node.js vs JavaScript, Go vs "go", React vs "reactive"), the scoring arithmetic and fallback, every parse error, OpenRouter error mapping and the one-retry rule through a mocked transport, rewrite grounding, the API end to end with mocked model calls, the body cap and the rate limit.
+The 75 tests run with no network and no key. They cover skill-matching edge cases (C/C++/C#, .NET, Node.js vs JavaScript, Go vs "go", React vs "reactive"), the scoring arithmetic and fallback, every parse error, OpenRouter error mapping and the one-retry rule through a mocked transport, rewrite grounding, the API end to end with mocked model calls, the body cap and the rate limit.
 
 There is also a browser smoke test against any running site:
 

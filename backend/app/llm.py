@@ -9,6 +9,7 @@ import logging
 import math
 import os
 import re
+import time
 
 import httpx
 
@@ -17,9 +18,11 @@ log = logging.getLogger("kiln")
 BASE_URL = "https://openrouter.ai/api/v1"
 EMBED_MODEL = os.getenv("EMBED_MODEL", "nvidia/nemotron-3.5-embed-1b:free")
 CHAT_MODELS = [m.strip() for m in os.getenv(
-    "CHAT_MODELS", "google/gemma-4-31b-it:free,nvidia/nemotron-3.5-super-vl:free,openrouter/free").split(",") if m.strip()]
+    "CHAT_MODELS",
+    # Fast free models where reasoning can be switched off; mandatory-reasoning models were too slow.
+    "nvidia/nemotron-3.5-super-vl:free,baidu/ernie-5.5-flash-preview:free,google/gemma-4-31b-it:free").split(",") if m.strip()]
 EMBED_TIMEOUT = 20.0
-CHAT_TIMEOUT = 45.0
+CHAT_TIMEOUT = 30.0
 CHAT_ATTEMPTS = 2
 RETRY_DELAY = 1.0
 EMBED_CHARS = 8_000  # keeps both texts well inside the embedding model's context
@@ -178,6 +181,7 @@ RETRYABLE = {"bad_response", "rate_limited", "unavailable", "timeout"}
 
 
 async def _roast_once(client: httpx.AsyncClient, payload: dict, resume: str) -> dict:
+    started = time.monotonic()
     data = await _post(client, "/chat/completions", payload, CHAT_TIMEOUT)
     try:
         choice = data["choices"][0]
@@ -185,7 +189,8 @@ async def _roast_once(client: httpx.AsyncClient, payload: dict, resume: str) -> 
     except (KeyError, IndexError, TypeError) as exc:
         raise LLMError("bad_response", "The AI answer was empty.") from exc
     # Metadata only, never content: which model answered and why it stopped.
-    log.info("chat model=%s finish=%s chars=%d", data.get("model"), choice.get("finish_reason"), len(content))
+    log.info("chat model=%s finish=%s chars=%d secs=%.1f", data.get("model"), choice.get("finish_reason"),
+             len(content), time.monotonic() - started)
     result = clean_result(parse_json(content), resume)
     if not result["rewrites"] and not result["roast"]:
         raise LLMError("bad_response", "The AI answer had nothing usable in it.")
@@ -201,7 +206,9 @@ async def roast(client: httpx.AsyncClient, resume: str, jd: str | None, matched:
         ],
         "response_format": {"type": "json_object"},
         "temperature": 0.7,
-        "max_tokens": 4000,  # reasoning models spend tokens before the JSON; too low truncates it
+        # Hidden reasoning used 2-4K tokens per roast and pushed slow models past the timeout; the JSON needs ~600.
+        "reasoning": {"enabled": False},
+        "max_tokens": 1500,
     }
     for attempt in range(CHAT_ATTEMPTS):
         try:

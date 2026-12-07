@@ -1,6 +1,7 @@
 """OpenRouter client behaviour with a fake transport: no network."""
 
 import asyncio
+import json
 
 import httpx
 import pytest
@@ -107,3 +108,18 @@ def test_roast_does_not_retry_config_errors(monkeypatch):
     with pytest.raises(llm.LLMError):
         run(llm.roast(client, "resume", "jd", [], []))
     assert len(calls) == 1
+
+
+def test_roast_request_turns_reasoning_off_and_caps_tokens():
+    sent = {}
+    good = ('{"roast": "Fine.", "verdict": "x", "rewrites": '
+            '[{"original": "Wrote tests", "rewrite": "Wrote pytest suites", "why": "QA"}], "keywords_to_add": []}')
+
+    def handler(request):
+        sent.update(json.loads(request.content))
+        return httpx.Response(200, json={"choices": [{"message": {"content": good}}]})
+
+    run(llm.roast(httpx.AsyncClient(transport=httpx.MockTransport(handler)), "Wrote tests\nx", None, [], []))
+    assert sent["reasoning"] == {"enabled": False}
+    assert sent["max_tokens"] <= 2000
+    assert sent["models"] == llm.CHAT_MODELS
