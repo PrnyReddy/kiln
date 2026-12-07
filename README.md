@@ -4,12 +4,14 @@ Fire your resume against a real job description before a recruiter does.
 
 **Live: https://kiln.prny.tech**
 
-Paste or upload a resume, paste a job description, and get:
+Upload or paste a resume. On its own you get a **straight roast**: the skills a recruiter's keyword scan will see, and rewrites of your weakest bullets. Add a job description (optional) to also get:
 
 - a **match score (0–100)** with the exact arithmetic shown, so you can see where every point came from;
 - the skills the job names that your resume never mentions, most-repeated first;
 - 3–5 **bullet rewrites** aimed at that job, keeping your facts and leaving `[X%]` placeholders instead of inventing numbers;
-- a short roast of how the resume reads against the job (of the document, never the person).
+- a short roast of how the resume reads against the job.
+
+The roast targets the document, never the person.
 
 Nothing is stored. See [Privacy](#privacy).
 
@@ -32,7 +34,7 @@ flowchart LR
     R --> U
 ```
 
-One request does everything. The score never depends on the chat model: if OpenRouter is down or rate-limited, you still get the score and skill gaps, plus a message that the rewrites failed.
+One request does everything. Without a job description, the embedding call and scoring are skipped (`mode: "roast"`, `score: null`) and only the chat call runs. The score never depends on the chat model: if OpenRouter is down or rate-limited, you still get the score and skill gaps, plus a message that the rewrites failed.
 
 | Path | What it does |
 | --- | --- |
@@ -120,7 +122,7 @@ Without a key the app still runs: the score uses word-frequency similarity and t
 cd backend && uv run --no-project python -m pytest -q
 ```
 
-The 72 tests run with no network and no key. They cover skill-matching edge cases (C/C++/C#, .NET, Node.js vs JavaScript, Go vs "go", React vs "reactive"), the scoring arithmetic and fallback, every parse error, OpenRouter error mapping and the one-retry rule through a mocked transport, rewrite grounding, the API end to end with mocked model calls, the body cap and the rate limit.
+The 74 tests run with no network and no key. They cover skill-matching edge cases (C/C++/C#, .NET, Node.js vs JavaScript, Go vs "go", React vs "reactive"), the scoring arithmetic and fallback, every parse error, OpenRouter error mapping and the one-retry rule through a mocked transport, rewrite grounding, the API end to end with mocked model calls, the body cap and the rate limit.
 
 There is also a browser smoke test against any running site:
 
