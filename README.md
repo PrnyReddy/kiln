@@ -96,7 +96,7 @@ The UI states this next to the submit button.
 | File > 2 MB | Rejected in the browser, and 413 from the server |
 | Embedding call fails | Score still returned using word-frequency similarity, labelled as such |
 | Chat model rate-limited, timeout, bad JSON | Retried once (fallback models via OpenRouter `models`); if still failing, score returned with a banner and retry button |
-| Too many requests | 429 after 8 roasts per 10 minutes per IP |
+| Too many requests | 429 after 8 tries per 10 minutes per IP, 25 AI-backed roasts per IP per UTC day, and 300 roasts per day site-wide (sized so the worst case, 3 OpenRouter requests per roast, stays under the 1,000/day free allowance). Invalid input doesn't count toward the daily budgets |
 | OpenRouter daily free-model cap spent | Detected from `X-RateLimit-Remaining: 0` with a reset hours away: no retry, message says when it resets (midnight UTC); score still works |
 | Server asleep (Render free tier) | "Kiln warming up" status while `/health` is retried |
 
@@ -123,7 +123,7 @@ Without a key the app still runs: the score uses word-frequency similarity and t
 cd backend && uv run --no-project python -m pytest -q
 ```
 
-The 80 tests run with no network and no key. They cover skill-matching edge cases (C/C++/C#, .NET, Node.js vs JavaScript, Go vs "go", React vs "reactive"), the scoring arithmetic and fallback, every parse error, OpenRouter error mapping (including the daily free-model cap), the one-retry rule, rewrite grounding, the API end to end with mocked model calls, the body cap and the rate limit.
+The 85 tests run with no network and no key. They cover skill-matching edge cases (C/C++/C#, .NET, Node.js vs JavaScript, Go vs "go", React vs "reactive"), the scoring arithmetic and fallback, every parse error, OpenRouter error mapping (including the daily free-model cap), the one-retry rule, rewrite grounding, the API end to end with mocked model calls, the body cap, the rate limit and the daily budgets.
 
 There is also a browser smoke test against any running site:
 
@@ -151,7 +151,7 @@ CI (`.github/workflows/ci.yml`) runs the pytest suite, `oxlint` and the frontend
 - The skill list is tech-focused and hand-maintained. Non-tech roles mostly fall back to similarity only, and synonyms not in the alias list are missed (e.g. "GitHub Actions pipelines" doesn't count as "CI/CD").
 - Skills are counted as present or absent, not weighted by seniority, recency or "required vs nice-to-have".
 - Similarity bounds were calibrated on a handful of fixture pairs, not a labelled dataset. Treat the score as a guide.
-- Free OpenRouter models have daily request caps and can be slow. The per-IP rate limit is in memory and resets when the server restarts.
+- Free OpenRouter models have daily request caps and can be slow. Rate limits and daily budgets are in memory: they reset when the server restarts and assume a single instance. Someone rotating many IPs is stopped only by the site-wide budget; a CAPTCHA such as Cloudflare Turnstile would be the next step.
 - Grounding checks that each rewrite starts from a real bullet, not that every word of the rewrite is true. The prompt forbids added claims, but a model can still upgrade a bullet (in testing one added "zero-downtime deployments"). The UI says to drop anything untrue.
 - Scanned PDFs need OCR, which isn't supported. Paste the text instead.
 - Render's free tier sleeps after 15 minutes idle, so the first request can take up to a minute.

@@ -8,8 +8,9 @@ import asyncio
 import logging
 import os
 import time
-from collections import defaultdict, deque
+from collections import Counter, defaultdict, deque
 from contextlib import asynccontextmanager
+from datetime import datetime, timezone
 
 import httpx
 from fastapi import FastAPI, File, Form, Request, UploadFile
@@ -32,11 +33,15 @@ MAX_BODY_BYTES = MAX_FILE_BYTES + 200 * 1024
 
 RATE_LIMIT = int(os.getenv("RATE_LIMIT", "8"))
 RATE_WINDOW = 600  # seconds
+# Daily budgets protect the OpenRouter allowance (1,000 free-model requests/day; a roast uses up to 3).
+DAILY_PER_IP = int(os.getenv("DAILY_PER_IP", "25"))
+DAILY_TOTAL = int(os.getenv("DAILY_TOTAL", "300"))
 _hits: dict[str, deque] = defaultdict(deque)
+_day = {"date": None, "total": 0, "ips": Counter()}
 
 
 def client_ip(request: Request) -> str:
-    # shortcut: trusts the proxy's forwarded headers (Render), fine for a per-IP courtesy limit, not for auth.
+    # Render's edge sets cf-connecting-ip and rejects forged copies (403), so it beats a client-supplied XFF.
     forwarded = request.headers.get("cf-connecting-ip") or request.headers.get("true-client-ip")
     if not forwarded and request.headers.get("x-forwarded-for"):
         forwarded = request.headers["x-forwarded-for"].split(",")[0].strip()
@@ -52,7 +57,25 @@ def rate_limited(ip: str, now: float | None = None) -> bool:
     if len(window) >= RATE_LIMIT:
         return True
     window.append(now)
+    if len(_hits) > 10_000:  # drop idle IPs so memory stays bounded
+        for key in [k for k, w in _hits.items() if not w or now - w[-1] > RATE_WINDOW]:
+            del _hits[key]
     return False
+
+
+def spend_daily(ip: str, today: str | None = None) -> str | None:
+    """Count one AI-backed roast against the daily budgets. Returns an error message if over budget."""
+    # shortcut: in-memory, resets on restart and per process; fine for one free instance.
+    today = today or datetime.now(timezone.utc).date().isoformat()
+    if _day["date"] != today:
+        _day.update(date=today, total=0, ips=Counter())
+    if _day["total"] >= DAILY_TOTAL:
+        return "Kiln has used today's roast budget. It resets at midnight UTC."
+    if _day["ips"][ip] >= DAILY_PER_IP:
+        return f"That's {DAILY_PER_IP} roasts from you today. Your allowance resets at midnight UTC."
+    _day["total"] += 1
+    _day["ips"][ip] += 1
+    return None
 
 
 @asynccontextmanager
@@ -97,10 +120,12 @@ async def roast_endpoint(
     resume_text: str = Form(""),
     resume_file: UploadFile | None = File(None),
 ):
-    if rate_limited(client_ip(request)):
+    ip = client_ip(request)
+    if rate_limited(ip):
         return JSONResponse(
-            {"detail": f"Easy there. {RATE_LIMIT} roasts per 10 minutes per person. Try again shortly."},
+            {"detail": f"Easy there. {RATE_LIMIT} tries per 10 minutes per person. Try again shortly."},
             status_code=429,
+            headers={"Retry-After": str(RATE_WINDOW)},
         )
 
     if resume_file is not None and resume_file.filename:
@@ -111,6 +136,11 @@ async def roast_endpoint(
     resume = check_length(resume, "resume", MIN_RESUME_CHARS, MAX_RESUME_CHARS)
     # The job description is optional: without it there is nothing to match, so no score, just the roast.
     jd = check_length(jd_text, "job description", MIN_JD_CHARS, MAX_JD_CHARS) if jd_text.strip() else None
+
+    # Only valid requests reach this point, so typos don't use up anyone's daily allowance.
+    over_budget = spend_daily(ip)
+    if over_budget:
+        return JSONResponse({"detail": over_budget}, status_code=429)
 
     http: httpx.AsyncClient = request.app.state.http
     notes = []

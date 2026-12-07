@@ -25,6 +25,7 @@ GOOD_ROAST = {
 @pytest.fixture(autouse=True)
 def reset_rate_limit():
     main._hits.clear()
+    main._day.update(date=None, total=0, ips=main.Counter())
 
 
 @pytest.fixture
@@ -149,3 +150,41 @@ def test_match_mode_reports_mode(client, monkeypatch, resume, jd):
     mock_llm(monkeypatch)
     body = client.post("/api/roast", data={"resume_text": resume, "jd_text": jd}).json()
     assert body["mode"] == "match" and isinstance(body["score"], int)
+
+
+def test_daily_per_ip_cap(monkeypatch):
+    monkeypatch.setattr(main, "DAILY_PER_IP", 2)
+    assert main.spend_daily("1.1.1.1", "2026-12-07") is None
+    assert main.spend_daily("1.1.1.1", "2026-12-07") is None
+    assert "roasts from you today" in main.spend_daily("1.1.1.1", "2026-12-07")
+    assert main.spend_daily("2.2.2.2", "2026-12-07") is None  # other people unaffected
+    assert main.spend_daily("1.1.1.1", "2026-12-08") is None  # new UTC day resets
+
+
+def test_daily_total_cap(monkeypatch):
+    monkeypatch.setattr(main, "DAILY_TOTAL", 3)
+    for i in range(3):
+        assert main.spend_daily(f"10.0.0.{i}", "2026-12-07") is None
+    assert "today's roast budget" in main.spend_daily("10.0.0.99", "2026-12-07")
+
+
+def test_invalid_input_does_not_spend_daily_budget(client, monkeypatch):
+    mock_llm(monkeypatch)
+    monkeypatch.setattr(main, "DAILY_PER_IP", 1)
+    assert client.post("/api/roast", data={"resume_text": ""}).status_code == 422
+    assert main._day["total"] == 0
+
+
+def test_daily_cap_returns_429_via_api(client, monkeypatch, resume):
+    mock_llm(monkeypatch)
+    monkeypatch.setattr(main, "DAILY_PER_IP", 1)
+    assert client.post("/api/roast", data={"resume_text": resume}).status_code == 200
+    resp = client.post("/api/roast", data={"resume_text": resume})
+    assert resp.status_code == 429 and "midnight UTC" in resp.json()["detail"]
+
+
+def test_idle_ips_are_pruned(monkeypatch):
+    for i in range(10_001):
+        main._hits[f"ip{i}"].append(0)
+    main.rate_limited("fresh", now=main.RATE_WINDOW + 10)
+    assert len(main._hits) == 1
