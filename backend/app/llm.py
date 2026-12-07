@@ -91,6 +91,8 @@ Rules:
   employment gaps, disability or anything personal. No insults about intelligence.
 - Rewrites must keep the facts of the original bullet. Never invent employers, tools, numbers or results.
   If a metric would help but is not given, write a placeholder like [X%] or [N users] for the user to fill in.
+- Never add claims the original does not make (e.g. "zero-downtime", "at scale", "led the team"). Sharpen wording
+  and add placeholders; do not upgrade what happened.
 - Only use tools/skills in a rewrite if the original bullet or the rest of the resume shows them.
 - Each "original" must be copied exactly from the resume.
 Return only JSON with this shape:
