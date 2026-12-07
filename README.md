@@ -81,7 +81,7 @@ Resumes are personal data. This app:
 
 - **does not store** resumes or job descriptions: no database, no accounts, no files. Uploads are read into memory (the multipart spool limit is raised so they don't touch disk) and discarded when the request ends;
 - **does not log** their contents: logs record only error kinds such as `rate_limited`;
-- **does send the text to OpenRouter** for one embedding call and one chat call. OpenRouter routes it to the model's provider, and those providers' own retention policies apply. Free model endpoints may log prompts. Don't paste anything you wouldn't send to a third-party AI service.
+- **does send the text to OpenRouter**: one embedding call (match mode only) and a chat call, retried once on failure. OpenRouter routes it to the model's provider, and those providers' own retention policies apply. Free model endpoints may log prompts. Don't paste anything you wouldn't send to a third-party AI service.
 
 The UI states this next to the submit button.
 

@@ -253,8 +253,9 @@ export default function App() {
               {loading ? 'Firing…' : hasJd ? 'Fire it against the job' : 'Just roast it'}
             </button>
             <p className="privacy">
-              Nothing is stored. Your resume is read in memory, scored, sent once to an AI model through OpenRouter for
-              the roast and rewrites, then discarded. No accounts, no database, no logs of your text.
+              Nothing is stored on our server: no accounts, no database, no logs of your text. To score and roast it,
+              your text is sent to AI models through OpenRouter, whose providers&rsquo; own policies apply; free models
+              may log prompts. Don&rsquo;t paste anything you wouldn&rsquo;t share with an AI service.
             </p>
           </div>
 
