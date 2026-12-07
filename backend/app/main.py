@@ -21,6 +21,7 @@ from . import llm
 from .parsing import (MAX_FILE_BYTES, MAX_JD_CHARS, MAX_RESUME_CHARS, MIN_JD_CHARS, MIN_RESUME_CHARS,
                       InputError, check_length, extract_file)
 from .scoring import score
+from .skills import find_skills
 
 log = logging.getLogger("kiln")
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s %(message)s")
@@ -108,22 +109,29 @@ async def roast_endpoint(
     else:
         resume = resume_text
     resume = check_length(resume, "resume", MIN_RESUME_CHARS, MAX_RESUME_CHARS)
-    jd = check_length(jd_text, "job description", MIN_JD_CHARS, MAX_JD_CHARS)
+    # The job description is optional: without it there is nothing to match, so no score, just the roast.
+    jd = check_length(jd_text, "job description", MIN_JD_CHARS, MAX_JD_CHARS) if jd_text.strip() else None
 
     http: httpx.AsyncClient = request.app.state.http
     notes = []
-    try:
-        semantic_raw = await llm.embed_similarity(http, resume, jd)
-    except llm.LLMError as exc:
-        log.warning("embedding failed: %s", exc.kind)  # kind only, never content
-        semantic_raw = None
-        notes.append(f"Semantic similarity unavailable ({exc.message}) so a keyword-based similarity was used.")
+    if jd:
+        try:
+            semantic_raw = await llm.embed_similarity(http, resume, jd)
+        except llm.LLMError as exc:
+            log.warning("embedding failed: %s", exc.kind)  # kind only, never content
+            semantic_raw = None
+            notes.append(f"Semantic similarity unavailable ({exc.message}) so a keyword-based similarity was used.")
+        result = {"mode": "match", **score(resume, jd, semantic_raw)}
+        matched, missing = result["coverage"]["matched"], result["coverage"]["missing"]
+    else:
+        result = {"mode": "roast", "score": None, "coverage": None, "similarity": None}
+        matched, missing = [], []
+    result["resume_skills"] = sorted(find_skills(resume))
 
-    result = score(resume, jd, semantic_raw)
-    cov = result["coverage"]
     try:
         feedback = await asyncio.wait_for(
-            llm.roast(http, resume, jd, cov["matched"], cov["missing"]), timeout=llm.CHAT_ATTEMPTS * (llm.CHAT_TIMEOUT + llm.RETRY_DELAY) + 5)
+            llm.roast(http, resume, jd, matched, missing),
+            timeout=llm.CHAT_ATTEMPTS * (llm.CHAT_TIMEOUT + llm.RETRY_DELAY) + 5)
         llm_error = None
     except (llm.LLMError, asyncio.TimeoutError) as exc:
         kind = getattr(exc, "kind", "timeout")

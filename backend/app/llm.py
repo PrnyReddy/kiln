@@ -94,14 +94,18 @@ Rules:
 - Only use tools/skills in a rewrite if the original bullet or the rest of the resume shows them.
 - Each "original" must be copied exactly from the resume.
 Return only JSON with this shape:
-{"roast": "2-3 witty sentences about how this resume reads against this job",
+{"roast": "2-3 witty sentences about how this resume reads (against the job, if one is given)",
  "verdict": "one plain sentence: the single biggest fix",
- "rewrites": [{"original": "...", "rewrite": "...", "why": "short reason tied to the job"}],
+ "rewrites": [{"original": "...", "rewrite": "...", "why": "short reason"}],
  "keywords_to_add": ["terms from the job the resume lacks, only if the candidate could honestly claim them"]}
-Give 3 to 5 rewrites, picking the bullets that matter most for this job."""
+Give 3 to 5 rewrites. With a job description, pick the bullets that matter most for that job and tie each
+"why" to it. Without one, pick the weakest bullets and fix impact, clarity and specificity, and return
+"keywords_to_add": []."""
 
 
-def _user_prompt(resume: str, jd: str, matched: list[str], missing: list[str]) -> str:
+def _user_prompt(resume: str, jd: str | None, matched: list[str], missing: list[str]) -> str:
+    if not jd:
+        return f"No job description given: roast this resume on its own.\n\nRESUME:\n{resume}"
     return (
         f"JOB DESCRIPTION:\n{jd}\n\nRESUME:\n{resume}\n\n"
         f"Skills already matched by our scanner: {', '.join(matched) or 'none'}\n"
@@ -186,7 +190,7 @@ async def _roast_once(client: httpx.AsyncClient, payload: dict, resume: str) -> 
     return result
 
 
-async def roast(client: httpx.AsyncClient, resume: str, jd: str, matched: list[str], missing: list[str]) -> dict:
+async def roast(client: httpx.AsyncClient, resume: str, jd: str | None, matched: list[str], missing: list[str]) -> dict:
     payload = {
         "models": CHAT_MODELS,
         "messages": [

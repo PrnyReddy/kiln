@@ -90,7 +90,7 @@ def test_chat_failure_still_returns_score(client, monkeypatch, resume, jd):
 
 @pytest.mark.parametrize("data, message", [
     ({"resume_text": "", "jd_text": "x" * 200}, "resume is empty"),
-    ({"resume_text": "x" * 300, "jd_text": ""}, "job description is empty"),
+    ({"resume_text": "x" * 300, "jd_text": "tiny jd"}, "job description is too short"),
     ({"resume_text": "short", "jd_text": "x" * 200}, "too short"),
 ])
 def test_bad_input_is_422(client, monkeypatch, data, message):
@@ -124,3 +124,28 @@ def test_rate_window_expires():
         assert not main.rate_limited("1.2.3.4", now=0)
     assert main.rate_limited("1.2.3.4", now=1)
     assert not main.rate_limited("1.2.3.4", now=main.RATE_WINDOW + 1)
+
+
+def test_resume_only_is_a_plain_roast(client, monkeypatch, resume):
+    calls = []
+
+    async def no_embed(*_):
+        calls.append("embed")
+        raise AssertionError("no embedding without a job description")
+
+    async def fake_chat(_client, resume_text, jd, matched, missing):
+        assert jd is None and matched == [] and missing == []
+        return llm.clean_result({**GOOD_ROAST, "keywords_to_add": []}, resume_text)
+
+    monkeypatch.setattr(llm, "embed_similarity", no_embed)
+    monkeypatch.setattr(llm, "roast", fake_chat)
+    body = client.post("/api/roast", data={"resume_text": resume, "jd_text": "   "}).json()
+    assert body["mode"] == "roast" and body["score"] is None and body["coverage"] is None
+    assert {"Python", "FastAPI", "PostgreSQL"} <= set(body["resume_skills"])
+    assert body["roast"] and body["rewrites"] and not calls
+
+
+def test_match_mode_reports_mode(client, monkeypatch, resume, jd):
+    mock_llm(monkeypatch)
+    body = client.post("/api/roast", data={"resume_text": resume, "jd_text": jd}).json()
+    assert body["mode"] == "match" and isinstance(body["score"], int)
