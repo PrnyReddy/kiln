@@ -3,12 +3,12 @@ import { MAX_FILE_BYTES, ping, roast } from './api.js'
 import Results from './Results.jsx'
 
 const LOADING_LINES = [
-  'Preheating the oven…',
+  'Heating the kiln…',
   'Reading your bullets with a raised eyebrow…',
   'Counting the skills the job actually asked for…',
   'Sharpening the red pen…',
   'Asking the AI to be brutal but kind…',
-  'Plating the rewrites…',
+  'Glazing the rewrites…',
 ]
 
 const ACCEPT = '.pdf,.txt,.md'
@@ -27,10 +27,10 @@ function Flame() {
 
 function ServerStatus({ state }) {
   const text = {
-    checking: 'Checking the roaster…',
-    waking: 'Roaster warming up. The free server can take up to a minute after a nap.',
-    ready: 'Roaster is hot.',
-    down: 'Roaster unreachable right now. You can still try; it may wake up.',
+    checking: 'Checking the kiln…',
+    waking: 'Kiln warming up. The free server can take up to a minute after a nap.',
+    ready: 'Kiln is hot.',
+    down: 'Kiln unreachable right now. You can still try; it may wake up.',
   }[state]
   return (
     <p className={`status status-${state}`} role="status">
@@ -133,10 +133,10 @@ export default function App() {
       <header className="hero">
         <div className="wrap">
           <p className="brand">
-            <Flame /> RoastMyCV
+            <Flame /> Kiln
           </p>
           <h1>
-            Hold your resume over the fire of a <em>real</em> job description.
+            Fire your resume against a <em>real</em> job before a recruiter does.
           </h1>
           <p className="lede">
             Get a match score you can audit, the skills the job asks for that you never mention, and bullet rewrites
@@ -200,7 +200,7 @@ export default function App() {
                 {file ? (
                   <>
                     <p className="file-name">{file.name}</p>
-                    <p className="hint">{(file.size / 1024).toFixed(0)} KB · ready for the grill</p>
+                    <p className="hint">{(file.size / 1024).toFixed(0)} KB · ready for the kiln</p>
                     <button type="button" className="link" onClick={() => fileInput.current?.click()}>
                       Choose a different file
                     </button>
@@ -252,7 +252,7 @@ export default function App() {
 
           <div className="actions">
             <button type="submit" className="fire" disabled={loading} aria-busy={loading}>
-              {loading ? 'Roasting…' : 'Roast it'}
+              {loading ? 'Firing…' : 'Fire it'}
             </button>
             <p className="privacy">
               Nothing is stored. Your resume is read in memory, scored, sent once to an AI model through OpenRouter
@@ -275,8 +275,8 @@ export default function App() {
 
       <footer className="wrap footer">
         <p>
-          Built by Pranay Reddy. <a href="https://github.com/PrnyReddy/roastmycv">Source on GitHub</a> ·{' '}
-          <a href="https://github.com/PrnyReddy/roastmycv#how-the-score-works">How the score works</a>
+          Built by Pranay Reddy. <a href="https://github.com/PrnyReddy/kiln">Source on GitHub</a> ·{' '}
+          <a href="https://github.com/PrnyReddy/kiln#how-the-score-works">How the score works</a>
         </p>
       </footer>
     </>

@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: roastmycv-api
+    name: kiln-api
     runtime: python
     plan: free
     rootDir: backend
@@ -14,4 +14,4 @@ services:
       - key: OPENROUTER_API_KEY
         sync: false # paste in the Render dashboard; never in git
       - key: ALLOWED_ORIGINS
-        value: https://roast.prny.tech,https://prnyreddy.github.io
+        value: https://kiln.prny.tech,https://prnyreddy.github.io

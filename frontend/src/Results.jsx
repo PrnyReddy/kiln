@@ -1,11 +1,11 @@
 import { useState } from 'react'
 
 const HEAT = [
-  [85, 'Barely singed', 'This one walked out of the fire. Polish and send.'],
-  [70, 'Lightly toasted', 'Strong fit with a few gaps worth fixing.'],
-  [50, 'Well done', 'Relevant, but the job description has to squint to see it.'],
-  [30, 'Charred', 'Big gaps between what they ask for and what you show.'],
-  [0, 'Burnt to a crisp', 'Different job, or a resume that hides everything useful.'],
+  [85, 'Kiln-hardened', 'Came out of the fire solid. Polish and send.'],
+  [70, 'Nearly fired', 'Strong fit with a few gaps worth fixing.'],
+  [50, 'Still soft', 'Relevant, but the job description has to squint to see it.'],
+  [30, 'Cracked in the kiln', 'Big gaps between what they ask for and what you show.'],
+  [0, 'Raw clay', 'Different job, or a resume that hides everything useful.'],
 ]
 
 function heat(score) {
@@ -156,7 +156,7 @@ export default function Results({ data, onRetry, retrying }) {
       {data.llm_error && (
         <div className="card warn" role="alert">
           <p>
-            <strong>The roaster ran out of breath.</strong> {data.llm_error.message} Your score and skill gaps below
+            <strong>The AI cooled off.</strong> {data.llm_error.message} Your score and skill gaps below
             are still accurate; only the roast and rewrites are missing.
           </p>
           <button type="button" className="ghost" onClick={onRetry} disabled={retrying}>
@@ -183,7 +183,7 @@ export default function Results({ data, onRetry, retrying }) {
           )}
         </section>
         <section className="card" aria-labelledby="matched-h">
-          <h3 id="matched-h">Already on the plate</h3>
+          <h3 id="matched-h">Already in your resume</h3>
           <p className="hint">Skills the job asks for that your resume shows.</p>
           <Chips items={coverage.matched} kind="hit" empty="No overlap with the job's named skills yet." />
         </section>

@@ -1,6 +1,6 @@
-"""Browser smoke test for a running RoastMyCV site.
+"""Browser smoke test for a running Kiln site.
 
-    uv run --with playwright python e2e/smoke.py https://roast.prny.tech [screenshot-dir]
+    uv run --with playwright python e2e/smoke.py https://kiln.prny.tech [screenshot-dir]
 
 Checks: pasted-text roast, PDF upload roast, and the empty-input error.
 """
@@ -44,14 +44,14 @@ with sync_playwright() as p:
     shot(page, "1-home")
 
     # Error path: nothing filled in.
-    page.get_by_role("button", name="Roast it").click()
+    page.get_by_role("button", name="Fire it").click()
     expect(page.get_by_role("alert")).to_contain_text("Add your resume first")
 
     # Pasted text path.
     page.get_by_role("tab", name="Paste").click()
     page.get_by_label("Resume text").fill(RESUME)
     page.get_by_label("Job description text").fill(JD)
-    page.get_by_role("button", name="Roast it").click()
+    page.get_by_role("button", name="Fire it").click()
     score = page.get_by_role("img", name="Match score")
     expect(score).to_be_visible(timeout=120_000)
     expect(page.get_by_text("Missing from your resume")).to_be_visible()
@@ -66,9 +66,9 @@ with sync_playwright() as p:
     make_pdf(pdf_path)
     page.get_by_role("tab", name="Upload").click()
     page.locator("#resume-file").set_input_files(str(pdf_path))
-    expect(page.get_by_text("ready for the grill")).to_be_visible()
-    page.get_by_role("button", name="Roast it").click()
-    expect(page.get_by_role("button", name="Roast it")).to_be_enabled(timeout=120_000)
+    expect(page.get_by_text("ready for the kiln")).to_be_visible()
+    page.get_by_role("button", name="Fire it").click()
+    expect(page.get_by_role("button", name="Fire it")).to_be_enabled(timeout=120_000)
     expect(score).to_be_visible()
     print("pdf:", score.get_attribute("aria-label"))
     shot(page, "3-results-pdf")

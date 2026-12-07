@@ -22,7 +22,7 @@ from .parsing import (MAX_FILE_BYTES, MAX_JD_CHARS, MAX_RESUME_CHARS, MIN_JD_CHA
                       InputError, check_length, extract_file)
 from .scoring import score
 
-log = logging.getLogger("roastmycv")
+log = logging.getLogger("kiln")
 
 # Keep uploads in memory: Starlette otherwise spools parts over 1 MB to a temp file.
 MultiPartParser.spool_max_size = MAX_FILE_BYTES + 1024 * 1024
@@ -60,7 +60,7 @@ async def lifespan(app: FastAPI):
         yield
 
 
-app = FastAPI(title="RoastMyCV API", lifespan=lifespan, docs_url=None, redoc_url=None)
+app = FastAPI(title="Kiln API", lifespan=lifespan, docs_url=None, redoc_url=None)
 origins = [o.strip() for o in os.getenv("ALLOWED_ORIGINS", "").split(",") if o.strip()]
 app.add_middleware(
     CORSMiddleware,

@@ -11,7 +11,7 @@ function messageFrom(body, status) {
   const detail = body?.detail
   if (typeof detail === 'string') return detail
   if (Array.isArray(detail)) return detail.map((d) => d.msg).join('; ')
-  return `The roaster hit an error (${status}). Try again.`
+  return `The kiln hit an error (${status}). Try again.`
 }
 
 export async function roast({ file, resumeText, jdText }) {
@@ -25,7 +25,7 @@ export async function roast({ file, resumeText, jdText }) {
     resp = await fetch(`${API_URL}/api/roast`, { method: 'POST', body: form })
   } catch {
     throw new Error(
-      "Can't reach the roaster. The free server may still be waking up (up to a minute). Try again shortly.",
+      "Can't reach the kiln. The free server may still be waking up (up to a minute). Try again shortly.",
     )
   }
   let body = null

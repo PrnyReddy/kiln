@@ -1,6 +1,8 @@
-# RoastMyCV
+# Kiln
 
-**Live: https://roast.prny.tech**
+Fire your resume against a real job description before a recruiter does.
+
+**Live: https://kiln.prny.tech**
 
 Paste or upload a resume, paste a job description, and get:
 
@@ -11,7 +13,7 @@ Paste or upload a resume, paste a job description, and get:
 
 Nothing is stored. See [Privacy](#privacy).
 
-![RoastMyCV results](docs/screenshot.png)
+![Kiln results](docs/screenshot.png)
 
 ## Architecture
 
@@ -93,7 +95,7 @@ The UI states this next to the submit button.
 | Embedding call fails | Score still returned using word-frequency similarity, labelled as such |
 | Chat model rate-limited, timeout, bad JSON | Score returned; banner explains and offers retry |
 | Too many requests | 429 after 8 roasts per 10 minutes per IP |
-| Server asleep (Render free tier) | "Roaster warming up" status while `/health` is retried |
+| Server asleep (Render free tier) | "Kiln warming up" status while `/health` is retried |
 
 ## Run locally
 
@@ -123,14 +125,14 @@ The 70 tests run with no network and no key. They cover skill-matching edge case
 There is also a browser smoke test against any running site:
 
 ```bash
-uv run --with playwright --with reportlab python e2e/smoke.py https://roast.prny.tech
+uv run --with playwright --with reportlab python e2e/smoke.py https://kiln.prny.tech
 ```
 
 CI (`.github/workflows/ci.yml`) runs the pytest suite, `oxlint` and the frontend build on every push and PR.
 
 ## Deploy
 
-- **Frontend:** `.github/workflows/pages.yml` builds `frontend/` and publishes to GitHub Pages; `public/CNAME` gives `roast.prny.tech`. The API URL is baked in at build time from `frontend/.env.production`.
+- **Frontend:** `.github/workflows/pages.yml` builds `frontend/` and publishes to GitHub Pages; `public/CNAME` gives `kiln.prny.tech`. The API URL is baked in at build time from `frontend/.env.production`.
 - **API:** `render.yaml` is a Render Blueprint (free plan, Python 3.12, `/health` check). `OPENROUTER_API_KEY` is set in the Render dashboard (`sync: false`), never in git. `ALLOWED_ORIGINS` limits CORS to the site.
 
 ## Design choices

@@ -29,11 +29,11 @@ class LLMError(Exception):
 def _headers() -> dict:
     key = os.getenv("OPENROUTER_API_KEY")
     if not key:
-        raise LLMError("config", "The roaster has no API key configured on the server.")
+        raise LLMError("config", "The server has no AI key configured.")
     return {
         "Authorization": f"Bearer {key}",
-        "HTTP-Referer": "https://roast.prny.tech",
-        "X-Title": "RoastMyCV",
+        "HTTP-Referer": "https://kiln.prny.tech",
+        "X-Title": "Kiln",
     }
 
 
@@ -79,7 +79,7 @@ async def embed_similarity(client: httpx.AsyncClient, resume: str, jd: str) -> f
         raise LLMError("bad_response", "The embedding response was malformed.") from exc
 
 
-SYSTEM_PROMPT = """You are RoastMyCV: a sharp, funny, kind resume critic who also gives genuinely useful fixes.
+SYSTEM_PROMPT = """You are Kiln: a sharp, funny, kind resume critic who also gives genuinely useful fixes.
 Rules:
 - Roast the DOCUMENT, never the person. Never mention or joke about names, schools, age, gender, nationality,
   employment gaps, disability or anything personal. No insults about intelligence.
