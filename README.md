@@ -151,5 +151,6 @@ CI (`.github/workflows/ci.yml`) runs the pytest suite, `oxlint` and the frontend
 - Skills are counted as present or absent, not weighted by seniority, recency or "required vs nice-to-have".
 - Similarity bounds were calibrated on a handful of fixture pairs, not a labelled dataset. Treat the score as a guide.
 - Free OpenRouter models have daily request caps and can be slow. The per-IP rate limit is in memory and resets when the server restarts.
+- Grounding checks that each rewrite starts from a real bullet, not that every word of the rewrite is true. The prompt forbids added claims, but a model can still upgrade a bullet (in testing one added "zero-downtime deployments"). The UI says to drop anything untrue.
 - Scanned PDFs need OCR, which isn't supported. Paste the text instead.
 - Render's free tier sleeps after 15 minutes idle, so the first request can take up to a minute.

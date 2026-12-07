@@ -54,7 +54,7 @@ with sync_playwright() as p:
     page.get_by_label("Resume text").fill(RESUME)
     expect(page.get_by_role("button", name="Just roast it")).to_be_visible()
     page.get_by_role("button", name=FIRE).click()
-    expect(page.get_by_text("Straight roast")).to_be_visible(timeout=150_000)
+    expect(page.locator(".heat", has_text="Straight roast")).to_be_visible(timeout=150_000)
     expect(page.get_by_text("Skills a recruiter will spot")).to_be_visible()
     print("roast-only: rewrites:", page.locator(".rewrite").count(), "| llm_error:", page.locator(".warn").count() > 0)
     shot(page, "1b-roast-only")
