@@ -123,3 +123,29 @@ def test_roast_request_turns_reasoning_off_and_caps_tokens():
     assert sent["reasoning"] == {"enabled": False}
     assert sent["max_tokens"] <= 2000
     assert sent["models"] == llm.CHAT_MODELS
+
+
+def test_daily_cap_is_quota_and_not_retried(monkeypatch):
+    monkeypatch.setattr(llm, "RETRY_DELAY", 0)
+    calls = []
+    reset_ms = str(int((__import__("time").time() + 5 * 3600) * 1000))
+
+    def handler(request):
+        calls.append(1)
+        return httpx.Response(429, json={"error": {"code": 429}},
+                              headers={"X-RateLimit-Remaining": "0", "X-RateLimit-Reset": reset_ms})
+
+    with pytest.raises(llm.LLMError) as err:
+        run(llm.roast(httpx.AsyncClient(transport=httpx.MockTransport(handler)), "resume", None, [], []))
+    assert err.value.kind == "quota" and "about 5 hours" in err.value.message
+    assert len(calls) == 1
+
+
+@pytest.mark.parametrize("headers, kind", [
+    ({"x-ratelimit-remaining": "0", "x-ratelimit-reset": "1030000"}, "rate_limited"),  # resets in 30 s
+    ({"x-ratelimit-remaining": "3", "x-ratelimit-reset": "99999999999"}, "rate_limited"),
+    ({}, "rate_limited"),  # upstream provider 429, no headers
+    ({"x-ratelimit-remaining": "0", "x-ratelimit-reset": "4600000"}, "quota"),  # resets in 1 h
+])
+def test_rate_limit_error_kinds(headers, kind):
+    assert llm.rate_limit_error(headers, now=1000).kind == kind

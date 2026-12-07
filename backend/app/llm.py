@@ -54,7 +54,7 @@ async def _post(client: httpx.AsyncClient, path: str, payload: dict, timeout: fl
     except httpx.HTTPError as exc:
         raise LLMError("unavailable", "Could not reach the AI provider.") from exc
     if resp.status_code == 429:
-        raise LLMError("rate_limited", "The free AI model is rate-limited right now. Try again in a minute.")
+        raise rate_limit_error(resp.headers)
     if resp.status_code in (401, 402, 403):
         raise LLMError("config", "The AI provider refused the server's key or credits.")
     if resp.status_code >= 400:
@@ -70,6 +70,23 @@ async def _post(client: httpx.AsyncClient, path: str, payload: dict, timeout: fl
             raise LLMError("rate_limited", "The free AI model is rate-limited right now. Try again in a minute.")
         raise LLMError("unavailable", "The AI provider could not serve this request.")
     return data
+
+
+def rate_limit_error(headers, now: float | None = None) -> LLMError:
+    """Tell the daily free-model cap apart from a short per-minute or upstream limit.
+
+    OpenRouter's own 429s carry X-RateLimit-Remaining/Reset (reset in epoch ms). A reset more than
+    a couple of minutes away means the daily allowance is spent, so retrying is pointless.
+    """
+    now = time.time() if now is None else now
+    remaining, reset = headers.get("x-ratelimit-remaining"), headers.get("x-ratelimit-reset", "")
+    if remaining == "0" and reset.isdigit():
+        wait = int(reset) / 1000 - now
+        if wait > 120:
+            hours = max(1, round(wait / 3600))
+            return LLMError("quota", f"Kiln has used today's free AI allowance. It resets in about {hours} "
+                                     f"hour{'s' if hours != 1 else ''} (midnight UTC).")
+    return LLMError("rate_limited", "The free AI model is rate-limited right now. Try again in a minute.")
 
 
 def cosine(a: list[float], b: list[float]) -> float:
