@@ -13,7 +13,7 @@ import httpx
 BASE_URL = "https://openrouter.ai/api/v1"
 EMBED_MODEL = os.getenv("EMBED_MODEL", "nvidia/nemotron-3.5-embed-1b:free")
 CHAT_MODELS = [m.strip() for m in os.getenv(
-    "CHAT_MODELS", "google/gemma-4-31b-it:free,google/gemma-4-26b-a4b-it:free").split(",") if m.strip()]
+    "CHAT_MODELS", "google/gemma-4-31b-it:free,nvidia/nemotron-3.5-super-vl:free,openrouter/free").split(",") if m.strip()]
 EMBED_TIMEOUT = 20.0
 CHAT_TIMEOUT = 60.0
 EMBED_CHARS = 8_000  # keeps both texts well inside the embedding model's context
