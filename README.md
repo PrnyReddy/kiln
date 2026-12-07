@@ -97,6 +97,7 @@ The UI states this next to the submit button.
 | Embedding call fails | Score still returned using word-frequency similarity, labelled as such |
 | Chat model rate-limited, timeout, bad JSON | Retried once (fallback models via OpenRouter `models`); if still failing, score returned with a banner and retry button |
 | Too many requests | 429 after 8 roasts per 10 minutes per IP |
+| OpenRouter daily free-model cap spent | Detected from `X-RateLimit-Remaining: 0` with a reset hours away: no retry, message says when it resets (midnight UTC); score still works |
 | Server asleep (Render free tier) | "Kiln warming up" status while `/health` is retried |
 
 ## Run locally
@@ -122,7 +123,7 @@ Without a key the app still runs: the score uses word-frequency similarity and t
 cd backend && uv run --no-project python -m pytest -q
 ```
 
-The 75 tests run with no network and no key. They cover skill-matching edge cases (C/C++/C#, .NET, Node.js vs JavaScript, Go vs "go", React vs "reactive"), the scoring arithmetic and fallback, every parse error, OpenRouter error mapping and the one-retry rule through a mocked transport, rewrite grounding, the API end to end with mocked model calls, the body cap and the rate limit.
+The 80 tests run with no network and no key. They cover skill-matching edge cases (C/C++/C#, .NET, Node.js vs JavaScript, Go vs "go", React vs "reactive"), the scoring arithmetic and fallback, every parse error, OpenRouter error mapping (including the daily free-model cap), the one-retry rule, rewrite grounding, the API end to end with mocked model calls, the body cap and the rate limit.
 
 There is also a browser smoke test against any running site:
 
