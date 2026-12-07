@@ -1,0 +1,81 @@
+"""OpenRouter client behaviour with a fake transport: no network."""
+
+import asyncio
+
+import httpx
+import pytest
+
+from app import llm
+
+
+def run(coro):
+    return asyncio.run(coro)
+
+
+def client_returning(status: int, body):
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(status, json=body) if not isinstance(body, str) else httpx.Response(status, text=body)
+    return httpx.AsyncClient(transport=httpx.MockTransport(handler))
+
+
+@pytest.fixture(autouse=True)
+def fake_key(monkeypatch):
+    monkeypatch.setenv("OPENROUTER_API_KEY", "test-key")
+
+
+def test_embed_similarity_cosine():
+    body = {"data": [{"index": 1, "embedding": [1, 0]}, {"index": 0, "embedding": [1, 0]}]}
+    assert run(llm.embed_similarity(client_returning(200, body), "a", "b")) == pytest.approx(1.0)
+
+
+@pytest.mark.parametrize("status, body, kind", [
+    (429, {"error": {"code": 429}}, "rate_limited"),
+    (401, {"error": {"code": 401}}, "config"),
+    (502, {"error": {"code": 502}}, "unavailable"),
+    (200, "not json", "bad_response"),
+    (200, {"error": {"code": 429, "message": "upstream"}}, "rate_limited"),
+    (200, {"data": []}, "bad_response"),
+])
+def test_errors_map_to_kinds(status, body, kind):
+    with pytest.raises(llm.LLMError) as err:
+        run(llm.embed_similarity(client_returning(status, body), "a", "b"))
+    assert err.value.kind == kind
+
+
+def test_missing_key_is_config_error(monkeypatch):
+    monkeypatch.delenv("OPENROUTER_API_KEY")
+    with pytest.raises(llm.LLMError) as err:
+        run(llm.embed_similarity(client_returning(200, {}), "a", "b"))
+    assert err.value.kind == "config"
+
+
+def test_timeout_maps_to_timeout():
+    def handler(request):
+        raise httpx.ReadTimeout("slow", request=request)
+    client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    with pytest.raises(llm.LLMError) as err:
+        run(llm.embed_similarity(client, "a", "b"))
+    assert err.value.kind == "timeout"
+
+
+def test_parse_json_handles_code_fences():
+    assert llm.parse_json('Sure!\n```json\n{"roast": "hi"}\n```') == {"roast": "hi"}
+    with pytest.raises(llm.LLMError):
+        llm.parse_json("no json here")
+
+
+def test_ground_original_tolerates_bullets_and_small_edits():
+    resume = "EXPERIENCE\n• Built REST APIs in Python and FastAPI for 40 teams\n- Wrote tests"
+    assert llm.ground_original("Built REST APIs in Python and FastAPI for 40 teams", resume).startswith("Built REST")
+    assert llm.ground_original("Built REST APIs in Python & FastAPI for 40 teams.", resume).startswith("Built REST")
+    assert llm.ground_original("Led a team of 12 at Google", resume) is None
+
+
+def test_roast_end_to_end_with_fake_model():
+    resume = "Built REST APIs in Python and FastAPI for 40 teams\nWrote tests"
+    content = ('{"roast": "Solid but sleepy.", "verdict": "Add numbers.", '
+               '"rewrites": [{"original": "Wrote tests", "rewrite": "Wrote pytest suites covering [X%]", "why": "QA"}],'
+               ' "keywords_to_add": ["Kubernetes"]}')
+    body = {"choices": [{"message": {"content": content}}]}
+    out = run(llm.roast(client_returning(200, body), resume, "jd", [], []))
+    assert out["roast"] == "Solid but sleepy." and out["rewrites"][0]["original"] == "Wrote tests"

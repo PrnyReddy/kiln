@@ -1,0 +1,184 @@
+"""OpenRouter client: one embedding call for similarity, one chat call for the roast
+and rewrites. Errors become LLMError with a message safe to show users; resume
+text is never logged."""
+
+import difflib
+import json
+import math
+import os
+import re
+
+import httpx
+
+BASE_URL = "https://openrouter.ai/api/v1"
+EMBED_MODEL = os.getenv("EMBED_MODEL", "nvidia/nemotron-3.5-embed-1b:free")
+CHAT_MODELS = [m.strip() for m in os.getenv(
+    "CHAT_MODELS", "google/gemma-4-31b-it:free,google/gemma-4-26b-a4b-it:free").split(",") if m.strip()]
+EMBED_TIMEOUT = 20.0
+CHAT_TIMEOUT = 60.0
+EMBED_CHARS = 8_000  # keeps both texts well inside the embedding model's context
+
+
+class LLMError(Exception):
+    def __init__(self, kind: str, message: str):
+        super().__init__(message)
+        self.kind = kind
+        self.message = message
+
+
+def _headers() -> dict:
+    key = os.getenv("OPENROUTER_API_KEY")
+    if not key:
+        raise LLMError("config", "The roaster has no API key configured on the server.")
+    return {
+        "Authorization": f"Bearer {key}",
+        "HTTP-Referer": "https://roast.prny.tech",
+        "X-Title": "RoastMyCV",
+    }
+
+
+async def _post(client: httpx.AsyncClient, path: str, payload: dict, timeout: float) -> dict:
+    try:
+        resp = await client.post(f"{BASE_URL}{path}", json=payload, headers=_headers(), timeout=timeout)
+    except httpx.TimeoutException as exc:
+        raise LLMError("timeout", "The AI model took too long to answer.") from exc
+    except httpx.HTTPError as exc:
+        raise LLMError("unavailable", "Could not reach the AI provider.") from exc
+    if resp.status_code == 429:
+        raise LLMError("rate_limited", "The free AI model is rate-limited right now. Try again in a minute.")
+    if resp.status_code in (401, 402, 403):
+        raise LLMError("config", "The AI provider refused the server's key or credits.")
+    if resp.status_code >= 400:
+        raise LLMError("unavailable", f"The AI provider returned an error ({resp.status_code}).")
+    try:
+        data = resp.json()
+    except ValueError as exc:
+        raise LLMError("bad_response", "The AI provider sent back something unreadable.") from exc
+    # OpenRouter can return 200 with an error object when every upstream fails.
+    if isinstance(data, dict) and data.get("error"):
+        code = (data["error"] or {}).get("code")
+        if code == 429:
+            raise LLMError("rate_limited", "The free AI model is rate-limited right now. Try again in a minute.")
+        raise LLMError("unavailable", "The AI provider could not serve this request.")
+    return data
+
+
+def cosine(a: list[float], b: list[float]) -> float:
+    dot = sum(x * y for x, y in zip(a, b))
+    norm = math.sqrt(sum(x * x for x in a)) * math.sqrt(sum(y * y for y in b))
+    return dot / norm if norm else 0.0
+
+
+async def embed_similarity(client: httpx.AsyncClient, resume: str, jd: str) -> float:
+    data = await _post(client, "/embeddings",
+                       {"model": EMBED_MODEL, "input": [resume[:EMBED_CHARS], jd[:EMBED_CHARS]]}, EMBED_TIMEOUT)
+    try:
+        rows = sorted(data["data"], key=lambda r: r.get("index", 0))
+        return cosine(rows[0]["embedding"], rows[1]["embedding"])
+    except (KeyError, IndexError, TypeError) as exc:
+        raise LLMError("bad_response", "The embedding response was malformed.") from exc
+
+
+SYSTEM_PROMPT = """You are RoastMyCV: a sharp, funny, kind resume critic who also gives genuinely useful fixes.
+Rules:
+- Roast the DOCUMENT, never the person. Never mention or joke about names, schools, age, gender, nationality,
+  employment gaps, disability or anything personal. No insults about intelligence.
+- Rewrites must keep the facts of the original bullet. Never invent employers, tools, numbers or results.
+  If a metric would help but is not given, write a placeholder like [X%] or [N users] for the user to fill in.
+- Only use tools/skills in a rewrite if the original bullet or the rest of the resume shows them.
+- Each "original" must be copied exactly from the resume.
+Return only JSON with this shape:
+{"roast": "2-3 witty sentences about how this resume reads against this job",
+ "verdict": "one plain sentence: the single biggest fix",
+ "rewrites": [{"original": "...", "rewrite": "...", "why": "short reason tied to the job"}],
+ "keywords_to_add": ["terms from the job the resume lacks, only if the candidate could honestly claim them"]}
+Give 3 to 5 rewrites, picking the bullets that matter most for this job."""
+
+
+def _user_prompt(resume: str, jd: str, matched: list[str], missing: list[str]) -> str:
+    return (
+        f"JOB DESCRIPTION:\n{jd}\n\nRESUME:\n{resume}\n\n"
+        f"Skills already matched by our scanner: {', '.join(matched) or 'none'}\n"
+        f"Job skills our scanner did not find in the resume: {', '.join(missing) or 'none'}"
+    )
+
+
+def parse_json(text: str) -> dict:
+    text = text.strip()
+    fenced = re.search(r"```(?:json)?\s*(.*?)```", text, re.DOTALL)
+    if fenced:
+        text = fenced.group(1)
+    start, end = text.find("{"), text.rfind("}")
+    if start == -1 or end <= start:
+        raise LLMError("bad_response", "The AI answer was not valid JSON.")
+    try:
+        return json.loads(text[start:end + 1])
+    except json.JSONDecodeError as exc:
+        raise LLMError("bad_response", "The AI answer was not valid JSON.") from exc
+
+
+def _norm(s: str) -> str:
+    return re.sub(r"\s+", " ", s).strip(" •-*–·\t").lower()
+
+
+def ground_original(original: str, resume: str) -> str | None:
+    """Return the resume line this 'original' refers to, or None if the model made it up."""
+    target = _norm(original)
+    if not target:
+        return None
+    lines = [ln.strip(" •-*–·\t") for ln in resume.splitlines() if ln.strip()]
+    for line in lines:
+        if target in _norm(line) or (_norm(line) and _norm(line) in target and len(_norm(line)) > 30):
+            return line
+    best = max(lines, key=lambda ln: difflib.SequenceMatcher(None, target, _norm(ln)).ratio(), default=None)
+    if best and difflib.SequenceMatcher(None, target, _norm(best)).ratio() >= 0.8:
+        return best
+    return None
+
+
+def clean_result(raw: dict, resume: str) -> dict:
+    rewrites = []
+    seen = set()
+    for item in raw.get("rewrites") or []:
+        if not isinstance(item, dict):
+            continue
+        original = ground_original(str(item.get("original", "")), resume)
+        rewrite = str(item.get("rewrite", "")).strip()
+        if not original or not rewrite or original in seen:
+            continue
+        seen.add(original)
+        rewrites.append({"original": original, "rewrite": rewrite, "why": str(item.get("why", "")).strip()})
+    resume_lower = resume.lower()
+    keywords = []
+    for kw in raw.get("keywords_to_add") or []:
+        kw = str(kw).strip()
+        if kw and kw.lower() not in resume_lower and kw.lower() not in (k.lower() for k in keywords):
+            keywords.append(kw)
+    return {
+        "roast": str(raw.get("roast", "")).strip() or None,
+        "verdict": str(raw.get("verdict", "")).strip() or None,
+        "rewrites": rewrites[:5],
+        "keywords_to_add": keywords[:12],
+    }
+
+
+async def roast(client: httpx.AsyncClient, resume: str, jd: str, matched: list[str], missing: list[str]) -> dict:
+    payload = {
+        "models": CHAT_MODELS,
+        "messages": [
+            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "user", "content": _user_prompt(resume, jd, matched, missing)},
+        ],
+        "response_format": {"type": "json_object"},
+        "temperature": 0.7,
+        "max_tokens": 1800,
+    }
+    data = await _post(client, "/chat/completions", payload, CHAT_TIMEOUT)
+    try:
+        content = data["choices"][0]["message"]["content"] or ""
+    except (KeyError, IndexError, TypeError) as exc:
+        raise LLMError("bad_response", "The AI answer was empty.") from exc
+    result = clean_result(parse_json(content), resume)
+    if not result["rewrites"] and not result["roast"]:
+        raise LLMError("bad_response", "The AI answer had nothing usable in it.")
+    return result
