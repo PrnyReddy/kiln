@@ -624,6 +624,20 @@ h4 {
   background: var(--ember);
 }
 
+.reqs {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.req + .req {
+  margin-top: 20px;
+}
+
+.req .row-head {
+  gap: 16px;
+}
+
 .rewrites {
   display: grid;
   gap: 0;

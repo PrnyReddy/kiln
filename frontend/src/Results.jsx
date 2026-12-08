@@ -74,8 +74,9 @@ function Section({ id, title, aside, children }) {
   )
 }
 
+const pct = (x) => `${Math.round(x * 100)}%`
+
 function Breakdown({ coverage, similarity }) {
-  const pct = (x) => `${Math.round(x * 100)}%`
   const sim = similarity
   return (
     <>
@@ -110,7 +111,7 @@ function Breakdown({ coverage, similarity }) {
         </div>
         <p className="hint">
           {sim.method === 'semantic'
-            ? 'Cosine similarity of AI embeddings of the two texts'
+            ? `Each of ${sim.chunks} job requirements is embedded and matched to its closest resume line; this is the average of those best matches`
             : 'Cosine similarity of word frequencies, used because the embedding model was unavailable'}
           : raw {sim.raw.toFixed(3)}. Raw cosines between any resume and job sit in a narrow band, so {sim.bounds[0]}–
           {sim.bounds[1]} is stretched onto 0–100%, giving {pct(sim.value)}.
@@ -121,6 +122,25 @@ function Breakdown({ coverage, similarity }) {
 }
 
 // Show [X%]-style placeholders as blanks the reader has to fill in.
+function Weakest({ items }) {
+  return (
+    <ol className="reqs">
+      {items.map((m) => (
+        <li key={m.requirement} className="req">
+          <div className="row-head">
+            <span>{m.requirement}</span>
+            <span className="pts">{pct(m.value)}</span>
+          </div>
+          <div className="bar" aria-hidden="true">
+            <span style={{ width: pct(m.value) }} />
+          </div>
+          <p className="hint">Closest line in your resume: {m.best_match}</p>
+        </li>
+      ))}
+    </ol>
+  )
+}
+
 function WithBlanks({ text }) {
   return text.split(/(\[[^\]]+\])/g).map((part, i) =>
     /^\[[^\]]+\]$/.test(part) ? (
@@ -253,6 +273,16 @@ export default function Results({ data, onRetry, retrying }) {
             empty="None of the ~130 skills we track. Name your tools explicitly"
           />
           <p className="hint nudge">Add a job description to see which of its skills you&rsquo;re missing.</p>
+        </Section>
+      )}
+
+      {isMatch && similarity.weakest?.length > 0 && (
+        <Section
+          id="weak-h"
+          title="Least covered requirements"
+          aside="Job lines your resume answers worst. Add a bullet that speaks to each, if it's true"
+        >
+          <Weakest items={similarity.weakest} />
         </Section>
       )}
 
