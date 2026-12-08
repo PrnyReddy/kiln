@@ -5,8 +5,10 @@ score = 100 * (COVERAGE_WEIGHT * coverage + SIMILARITY_WEIGHT * similarity)
 
 coverage   = JD skills found in the resume / JD skills found in the JD
 similarity = raw cosine mapped linearly from [low, high] onto [0, 1], clamped.
-             Raw cosines between any two resumes and JDs sit in a narrow band,
-             so the raw number is not a percentage; the bounds stretch that band.
+             Semantic raw = mean over JD requirement chunks of the best cosine
+             against any resume chunk (see llm.embed_similarity). Raw cosines sit
+             in a narrow band, so the raw number is not a percentage; the bounds
+             stretch that band.
 If the JD names no known skills, similarity is the whole score.
 """
 
@@ -21,7 +23,7 @@ SIMILARITY_WEIGHT = 0.4
 
 # (low, high) cosine bounds per method. Calibrated with scripts/calibrate.py on
 # the fixture pairs in tests/fixtures: low ~ unrelated pair, high ~ strong match.
-SEMANTIC_BOUNDS = (0.15, 0.60)  # fixtures: unrelated 0.18, adjacent 0.29, strong 0.54
+SEMANTIC_BOUNDS = (0.30, 0.75)  # provisional, recalibrate
 LEXICAL_BOUNDS = (0.05, 0.45)  # fixtures: unrelated 0.00, adjacent 0.13, strong 0.39
 
 STOPWORDS = frozenset("""
@@ -76,7 +78,16 @@ def skill_coverage(resume: str, jd: str) -> dict:
     }
 
 
-def score(resume: str, jd: str, semantic_raw: float | None = None) -> dict:
+WEAKEST_SHOWN = 5
+
+
+def weakest(matches: list[dict], bounds: tuple[float, float] = SEMANTIC_BOUNDS) -> list[dict]:
+    """The JD requirements the resume covers least, weakest first, each with its stretched strength."""
+    ranked = sorted(matches, key=lambda m: m["cosine"])[:WEAKEST_SHOWN]
+    return [{**m, "value": round(stretch(m["cosine"], bounds), 4)} for m in ranked]
+
+
+def score(resume: str, jd: str, semantic_raw: float | None = None, matches: list[dict] | None = None) -> dict:
     coverage = skill_coverage(resume, jd)
     if semantic_raw is not None:
         method, raw, bounds = "semantic", semantic_raw, SEMANTIC_BOUNDS
@@ -102,5 +113,7 @@ def score(resume: str, jd: str, semantic_raw: float | None = None) -> dict:
             "value": round(similarity, 4),
             "weight": weights["similarity"],
             "points": round(100 * weights["similarity"] * similarity, 1),
+            "chunks": len(matches) if matches and method == "semantic" else None,
+            "weakest": weakest(matches, bounds) if matches and method == "semantic" else [],
         },
     }

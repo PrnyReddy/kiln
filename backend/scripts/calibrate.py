@@ -30,7 +30,12 @@ async def main(semantic: bool):
             resume, jd = (FIX / r).read_text(), (FIX / j).read_text()
             line = f"{label:14} lexical={lexical_cosine(resume, jd):.3f}"
             if semantic:
-                line += f" semantic={await llm.embed_similarity(client, resume, jd):.3f}"
+                result = await llm.embed_similarity(client, resume, jd)
+                line += f" semantic={result['raw']:.3f}"
+                print(line)
+                for m in result["matches"]:
+                    print(f"    {m['cosine']:.3f}  {m['requirement'][:70]}")
+                continue
             print(line)
 
 

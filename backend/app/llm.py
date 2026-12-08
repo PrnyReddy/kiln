@@ -1,4 +1,4 @@
-"""OpenRouter client: one embedding call for similarity, one chat call for the roast
+"""OpenRouter client: one batched embedding call for similarity, one chat call for the roast
 and rewrites. Errors become LLMError with a message safe to show users; resume
 text is never logged."""
 
@@ -13,6 +13,8 @@ import time
 
 import httpx
 
+from .chunking import jd_chunks, resume_chunks
+
 log = logging.getLogger("kiln")
 
 BASE_URL = "https://openrouter.ai/api/v1"
@@ -25,7 +27,6 @@ EMBED_TIMEOUT = 20.0
 CHAT_TIMEOUT = 30.0
 CHAT_ATTEMPTS = 2
 RETRY_DELAY = 1.0
-EMBED_CHARS = 8_000  # keeps both texts well inside the embedding model's context
 
 
 class LLMError(Exception):
@@ -95,14 +96,33 @@ def cosine(a: list[float], b: list[float]) -> float:
     return dot / norm if norm else 0.0
 
 
-async def embed_similarity(client: httpx.AsyncClient, resume: str, jd: str) -> float:
-    data = await _post(client, "/embeddings",
-                       {"model": EMBED_MODEL, "input": [resume[:EMBED_CHARS], jd[:EMBED_CHARS]]}, EMBED_TIMEOUT)
+async def embed(client: httpx.AsyncClient, texts: list[str]) -> list[list[float]]:
+    """All texts in one batched request, so chunking still costs one call against the daily cap."""
+    data = await _post(client, "/embeddings", {"model": EMBED_MODEL, "input": texts}, EMBED_TIMEOUT)
     try:
         rows = sorted(data["data"], key=lambda r: r.get("index", 0))
-        return cosine(rows[0]["embedding"], rows[1]["embedding"])
-    except (KeyError, IndexError, TypeError) as exc:
+        vectors = [r["embedding"] for r in rows]
+    except (KeyError, TypeError, AttributeError) as exc:
         raise LLMError("bad_response", "The embedding response was malformed.") from exc
+    if len(vectors) != len(texts):
+        raise LLMError("bad_response", "The embedding response was malformed.")
+    return vectors
+
+
+async def embed_similarity(client: httpx.AsyncClient, resume: str, jd: str) -> dict:
+    """Per-requirement matching: each JD chunk's best cosine against any resume chunk.
+
+    raw is the mean of those best matches. Whole-document embeddings dilute a strong
+    match in a few bullets with everything else on the page; this does not.
+    """
+    r_chunks, j_chunks = resume_chunks(resume), jd_chunks(jd)
+    vectors = await embed(client, r_chunks + j_chunks)
+    r_vecs, j_vecs = vectors[:len(r_chunks)], vectors[len(r_chunks):]
+    matches = []
+    for requirement, jv in zip(j_chunks, j_vecs):
+        best_i, best = max(enumerate(cosine(jv, rv) for rv in r_vecs), key=lambda p: p[1])
+        matches.append({"requirement": requirement, "best_match": r_chunks[best_i], "cosine": round(best, 4)})
+    return {"raw": sum(m["cosine"] for m in matches) / len(matches), "matches": matches}
 
 
 SYSTEM_PROMPT = """You are Kiln: a sharp, funny, kind resume critic who also gives genuinely useful fixes.

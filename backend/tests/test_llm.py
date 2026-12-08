@@ -24,9 +24,39 @@ def fake_key(monkeypatch):
     monkeypatch.setenv("OPENROUTER_API_KEY", "test-key")
 
 
-def test_embed_similarity_cosine():
-    body = {"data": [{"index": 1, "embedding": [1, 0]}, {"index": 0, "embedding": [1, 0]}]}
-    assert run(llm.embed_similarity(client_returning(200, body), "a", "b")) == pytest.approx(1.0)
+def embedding_client(vectors_for):
+    """Fake embeddings endpoint: vectors_for(text) gives each input's vector; rows come back shuffled."""
+    sent = []
+
+    def handler(request):
+        texts = json.loads(request.content)["input"]
+        sent.append(texts)
+        rows = [{"index": i, "embedding": vectors_for(t)} for i, t in enumerate(texts)]
+        return httpx.Response(200, json={"data": rows[::-1]})
+    return httpx.AsyncClient(transport=httpx.MockTransport(handler)), sent
+
+
+def test_embed_similarity_matches_each_requirement_to_best_chunk():
+    resume = "- Built REST APIs in Python and FastAPI\n- Ran Kafka consumers for billing events"
+    jd = "- Experience building Python REST APIs\n- Experience with Kubernetes in production"
+
+    def vec(text):
+        return [1.0, 0.0] if "API" in text else [0.0, 1.0] if "Kafka" in text else [0.6, 0.8]
+
+    client, sent = embedding_client(vec)
+    result = run(llm.embed_similarity(client, resume, jd))
+    assert len(sent) == 1 and len(sent[0]) == 4  # one batched call for all chunks
+    first, second = result["matches"]
+    assert first["best_match"] == "Built REST APIs in Python and FastAPI" and first["cosine"] == pytest.approx(1.0)
+    assert second["best_match"] == "Ran Kafka consumers for billing events" and second["cosine"] == pytest.approx(0.8)
+    assert result["raw"] == pytest.approx(0.9)
+
+
+def test_embedding_count_mismatch_is_bad_response():
+    body = {"data": [{"index": 0, "embedding": [1, 0]}]}
+    with pytest.raises(llm.LLMError) as err:
+        run(llm.embed_similarity(client_returning(200, body), "a" * 30, "b" * 30))
+    assert err.value.kind == "bad_response"
 
 
 @pytest.mark.parametrize("status, body, kind", [

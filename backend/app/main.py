@@ -146,12 +146,12 @@ async def roast_endpoint(
     notes = []
     if jd:
         try:
-            semantic_raw = await llm.embed_similarity(http, resume, jd)
+            semantic = await llm.embed_similarity(http, resume, jd)
         except llm.LLMError as exc:
             log.warning("embedding failed: %s", exc.kind)  # kind only, never content
-            semantic_raw = None
+            semantic = {"raw": None, "matches": None}
             notes.append(f"Semantic similarity unavailable ({exc.message}) so a keyword-based similarity was used.")
-        result = {"mode": "match", **score(resume, jd, semantic_raw)}
+        result = {"mode": "match", **score(resume, jd, semantic["raw"], semantic["matches"])}
         matched, missing = result["coverage"]["matched"], result["coverage"]["missing"]
     else:
         result = {"mode": "roast", "score": None, "coverage": None, "similarity": None}

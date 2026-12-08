@@ -34,11 +34,17 @@ def client():
         yield c
 
 
+MATCHES = [{"requirement": "Docker and Kubernetes in production on AWS",
+            "best_match": "Containerised services with Docker and deployed them to AWS ECS", "cosine": 0.55},
+           {"requirement": "3+ years building REST APIs with Python (FastAPI or Django)",
+            "best_match": "Built REST APIs in Python and FastAPI serving payment reconciliation", "cosine": 0.8}]
+
+
 def mock_llm(monkeypatch, embed=0.65, roast=GOOD_ROAST):
     async def fake_embed(_client, _r, _j):
         if isinstance(embed, Exception):
             raise embed
-        return embed
+        return {"raw": embed, "matches": MATCHES}
 
     async def fake_chat(_client, resume, _j, _m, _x):
         if isinstance(roast, Exception):
@@ -57,6 +63,8 @@ def test_roast_with_pasted_text(client, monkeypatch, resume, jd):
     mock_llm(monkeypatch)
     body = client.post("/api/roast", data={"resume_text": resume, "jd_text": jd}).json()
     assert body["similarity"]["method"] == "semantic"
+    assert body["similarity"]["chunks"] == 2
+    assert body["similarity"]["weakest"][0]["requirement"].startswith("Docker and Kubernetes")
     assert "Kubernetes" in body["coverage"]["missing"]
     assert body["roast"].startswith("Reads like")
     assert [r["original"] for r in body["rewrites"]] == [
@@ -77,6 +85,7 @@ def test_embedding_failure_falls_back_to_lexical(client, monkeypatch, resume, jd
     mock_llm(monkeypatch, embed=llm.LLMError("rate_limited", "rate limited"))
     body = client.post("/api/roast", data={"resume_text": resume, "jd_text": jd}).json()
     assert body["similarity"]["method"] == "lexical"
+    assert body["similarity"]["weakest"] == []
     assert body["notes"]
 
 
