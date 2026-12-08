@@ -34,7 +34,9 @@ score = 100 × (0.6 × coverage + 0.4 × similarity)
 ```
 
 - **Coverage:** share of the job's skills found in the resume, from a curated list of ~130 skills with aliases.
-- **Similarity:** embedding cosine of the two texts, stretched from a calibrated band onto 0–1. Falls back to word-frequency cosine if the embedding call fails.
+- **Similarity:** both texts are split into chunks (one per bullet or line, long lines split at sentences, boilerplate like benefits dropped). All chunks are embedded in one batched call. Each job requirement takes its best cosine against any resume line, and similarity is the average, stretched from a calibrated band onto 0–1. Falls back to word-frequency cosine of the whole texts if the embedding call fails.
+
+Per-requirement matching avoids the dilution of one vector per document, where a strong match in three bullets gets averaged away by the rest of the page. It also powers the "least covered requirements" list. Chunks follow bullets rather than a semantic splitter, because a bullet is already one idea and per-sentence embedding would burn the free API allowance.
 
 Each rewrite must match a real line of the resume, or it is dropped. Missing numbers become `[X%]` placeholders instead of invented ones.
 
