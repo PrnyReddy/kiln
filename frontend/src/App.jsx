@@ -131,11 +131,15 @@ export default function App() {
     <>
       <header className="top wrap">
         <a className="brand" href="/">
-          <ConeMark /> Kiln
+          <span className="logo">
+            <ConeMark />
+          </span>
+          Kiln
         </a>
         <nav className="top-links">
           <a href="https://github.com/PrnyReddy/kiln#how-the-score-works">How the score works</a>
           <a href="https://github.com/PrnyReddy/kiln">Source</a>
+          <a href="https://prny.tech">Portfolio</a>
         </nav>
       </header>
 
@@ -256,7 +260,7 @@ export default function App() {
           </div>
 
           <div className="sheet-foot">
-            <button type="submit" className="fire" disabled={loading} aria-busy={loading}>
+            <button type="submit" className="fire btn-primary" disabled={loading} aria-busy={loading}>
               {loading ? 'Firing…' : hasJd ? 'Fire it against the job' : 'Just roast it'}
             </button>
             <p className="privacy">
@@ -282,7 +286,9 @@ export default function App() {
       </main>
 
       <footer className="wrap footer">
-        <p>Built by Pranay Reddy</p>
+        <p>
+          Built by <a href="https://prny.tech">Pranay Reddy</a>
+        </p>
         <p>
           <a href="https://github.com/PrnyReddy/kiln">Source on GitHub</a>
         </p>
